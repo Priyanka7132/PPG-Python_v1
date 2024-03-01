@@ -55,7 +55,7 @@ def update_patient_demographics(input_data):
 	collection = db[collection_name]
 
 	search_query = {"id":input_data["id"]}
-	newValues = {"$set": {"modified_at":input_data['modified_at'], "first_name":input_data['first_name'], "last_name":str(input_data['last_name']), "phone_number":str(input_data['phone_number']), "email":str(input_data['email']), "gender":str(input_data['gender']), "dob":str(input_data['dob']),"age_in_days":input_data['age_in_days'],"avatar": input_data['avatar']}}
+	newValues = {"$set": {"modified_at":input_data['modified_at'], "first_name":input_data['first_name'], "last_name":str(input_data['last_name']), "phone_number":str(input_data['phone_number']), "email":str(input_data['email']), "gender":str(input_data['gender']), "dob":str(input_data['dob']),"age_in_days":input_data['age_in_days'],"avatar": input_data['avatar'],"user_name": input_data['user_name']}}
 
 	result = collection.update_one(search_query,newValues)
 
@@ -194,4 +194,12 @@ def validate_operator_credentials(user_name,password):
 		is_Found = 1
 
 	return is_Found
+
+def save_operator_login_details(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_operator_login'
+	db = client[db_name]
+	collection = db[collection_name]
+	create_record = collection.insert_one(input_data)
+	return 'success'
 

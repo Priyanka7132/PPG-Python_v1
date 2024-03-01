@@ -18,10 +18,16 @@ def create_patient_profile():
 		input_json = request.get_json(force=True)
 		current_time = datetime.now()
 
+		if 'user_name' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'user_name is missing'})
+
+		if 'phone_number' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'phone_number is missing'})
+
 		check_profile=database.check_patient_demographics(input_json['uhid'],input_json['phone_number'])
 
 		if check_profile == 0:
-			input_data={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "uhid": input_json['uhid'],"gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age_in_days":input_json['age_in_days'],"is_active":True}
+			input_data={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "uhid": input_json['uhid'],"gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"is_active":True}
 			create_data=database.create_patient_demographics(input_data)
 			return jsonify({"success":1,"message":"created successfully"})
 		else:
@@ -50,7 +56,7 @@ def update_patient_profile():
 		input_json = request.get_json(force=True)
 		current_time = datetime.now()
 
-		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'], "phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age_in_days":input_json['age_in_days']}
+		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'], "phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name']}
 		update_data=database.update_patient_demographics(input_data)
 
 		if update_data==0:
@@ -157,3 +163,48 @@ def update_operator_username():
 	except Exception as e:
 		print("e7:",e)
 		return jsonify({"success":0,"message":"unable to update"})
+
+#validate_operator_profile
+@service_url.route("/validate/operator/profile", methods=['POST'])
+def validate_operator_profile():
+	try:
+		input_json = request.get_json(force=True)
+
+		phone_number = None
+		if int(database.check_operator_demographics((input_json['user_name']).lower(),phone_number)) ==0:
+			return jsonify({'success' : 0, 'message' : 'user not exist'})
+
+		password=encode_md5(input_json['password'])
+		if int(database.validate_operator_credentials((input_json['user_name']).lower(),password)) ==0:
+			return jsonify({'success' : 0, 'message' : 'invalid credentials'})
+
+		return jsonify({"success":1,"message":"validated successfully"})
+	except Exception as e:
+		print("e8:",e)
+		return jsonify({"success":0,"message":"unable to validate"})
+
+#login_operator_profile
+@service_url.route("/login/operator/profile", methods=['POST'])
+def login_operator_profile():
+	try:
+		input_json = request.get_json(force=True)
+		current_time = datetime.now()
+
+		phone_number = None
+		if int(database.check_operator_demographics((input_json['user_name']).lower(),phone_number)) ==0:
+			return jsonify({'success' : 0, 'message' : 'user not exist'})
+
+		password=encode_md5(input_json['password'])
+		if int(database.validate_operator_credentials((input_json['user_name']).lower(),password)) ==0:
+			return jsonify({'success' : 0, 'message' : 'invalid credentials'})
+
+		get_profile=database.get_operator_demographics((input_json['user_name']).lower(),phone_number)
+
+		input_data={"id":str(uuid.uuid4()),"created_at":current_time,"modified_at":current_time,"login_time":str(current_time.time()),"login_date":str(current_time.date()),"operator_profile_id":get_profile[0]['id'],"user_name":(input_json['user_name']).lower(),"ip_address":input_json['ip_address'],"device_details":input_json['device_details'],"latitude":input_json['latitude'],"longitude":input_json['longitude'],"is_activte":True}
+
+		login_log = database.save_operator_login_details(input_data)
+
+		return jsonify({"success":1,"message":"loggedin successfully"})
+	except Exception as e:
+		print("e9:",e)
+		return jsonify({"success":0,"message":"unable to login"})
