@@ -56,7 +56,7 @@ def update_patient_demographics(input_data):
 
 	search_query = {"id":input_data["id"]}
 	newValues = {"$set": {"modified_at":input_data['modified_at'], "first_name":input_data['first_name'], "last_name":str(input_data['last_name']), "phone_number":str(input_data['phone_number']), "email":str(input_data['email']), "gender":str(input_data['gender']), "dob":str(input_data['dob']),"age_in_days":input_data['age_in_days'],"avatar": input_data['avatar']}}
-	
+
 	result = collection.update_one(search_query,newValues)
 
 	if result.matched_count > 0:
@@ -81,7 +81,7 @@ def get_operator_demographics(user_name,phone_number):
 	db = client[dbname]
 	collection = db[collection_name]
 
-	if uhid != None:
+	if user_name != None:
 		search_query = {"user_name":user_name.lower(), "is_active":True}
 	else:
 		search_query = {"phone_number":phone_number, "is_active":True}
@@ -124,7 +124,7 @@ def update_operator_demographics(input_data):
 
 	search_query = {"id":input_data["id"],"user_name":(input_data["user_name"]).lower()}
 	newValues = {"$set": {"modified_at":input_data['modified_at'], "first_name":input_data['first_name'], "last_name":str(input_data['last_name']), "phone_number":str(input_data['phone_number']), "email":str(input_data['email']), "gender":str(input_data['gender']), "dob":str(input_data['dob']), "avatar": input_data['avatar'], "department": input_data['department'] }}
-	
+
 	result = collection.update_one(search_query,newValues)
 
 	if result.matched_count > 0:
@@ -143,7 +143,7 @@ def update_operator_profileusername(input_data):
 
 	search_query = {"id":input_data["id"],"user_name":input_data['old_user_name'] }
 	newValues = {"$set": {"modified_at":input_data['modified_at'], "user_name":input_data['new_user_name'] }}
-	
+
 	result = collection.update_one(search_query,newValues)
 
 	if result.matched_count > 0:
@@ -160,6 +160,25 @@ def store_operator_credentials(input_data):
 	collection = db[collection_name]
 	create_record = collection.insert_one(input_data)
 	return 'success'
+
+def update_operator_name(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_operator_credentials'
+	db = client[db_name]
+	collection = db[collection_name]
+
+	search_query = {"operator_profile_id":input_data['id'],"user_name":input_data['old_user_name'] }
+	newValues = {"$set": {"user_name":input_data['new_user_name'] }}
+
+	result = collection.update_one(search_query,newValues)
+
+	if result.matched_count > 0:
+		status = 1  #document updated
+	else:
+		status = 0  #no matching document found
+
+	return status
+
 
 def validate_operator_credentials(user_name,password):
 	db_name = 'ppg'

@@ -1,11 +1,8 @@
 from flask import Flask,request
 import json
-import requests
 from flask import request ,redirect,jsonify, make_response
 from flask import Blueprint
 from ppg import datastore as database
-from time import time 
-from ast import literal_eval
 import uuid
 from datetime import datetime,timedelta
 import hashlib
@@ -57,6 +54,10 @@ def update_patient_profile():
 
 		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'], "phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age_in_days":input_json['age_in_days']}
 		update_data=database.update_patient_demographics(input_data)
+
+		if update_data==0:
+			return jsonify({"success":0,"message":"record not exist"})
+
 		return jsonify({"success":1,"message":"updated successfully"})
 	except Exception as e:
 		print("e3:",e)
@@ -94,7 +95,7 @@ def create_operator_profile():
 		return jsonify({'success' : 1, 'message' : profile_data})
 
 	except Exception as e:
-		print("e1:",e)
+		print("e4:",e)
 		return jsonify({"success":0,"message":"unable to create"})
 
 #convert str password into md5 encode
@@ -116,7 +117,7 @@ def get_operator_profile():
 		get_profile=database.get_operator_demographics(user_name,phone_number)
 		return jsonify({"success":1,"message":get_profile})
 	except Exception as e:
-		print("e2:",e)
+		print("e5:",e)
 		return jsonify({"success":0,"message":"unable to get"})
 
 #update_operator_profile
@@ -126,12 +127,12 @@ def update_operator_profile():
 		input_json = request.get_json(force=True)
 		current_time = datetime.now()
 
-		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'], "phone_number": input_json['phone_number'],"email": input_json['email'], "avatar": input_json['avatar'], "department": input_json['department'], "gender":(input_json['gender']).lower(),"dob":input_json['dob']}
+		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"user_name":input_json['user_name'], "phone_number": input_json['phone_number'],"email": input_json['email'], "avatar": input_json['avatar'], "department": input_json['department'], "gender":(input_json['gender']).lower(),"dob":input_json['dob']}
 
 		update_data=database.update_operator_demographics(input_data)
 		return jsonify({"success":1,"message":"updated successfully"})
 	except Exception as e:
-		print("e3:",e)
+		print("e6:",e)
 		return jsonify({"success":0,"message":"unable to update"})
 
 #update_operator_profile
@@ -141,13 +142,20 @@ def update_operator_username():
 		input_json = request.get_json(force=True)
 		current_time = datetime.now()
 
-		if int(database.update_operator_profileusername((input_json['old_user_name']).lower(),None)) ==0:
+		if int(database.check_operator_demographics((input_json['old_user_name']).lower(),None)) ==0:
 			return jsonify({'success' : 0, 'message' : 'user not exist'})
 
 		input_data={"id":input_json['id'], "modified_at":current_time, "new_user_name":(input_json['new_user_name']).lower(),"old_user_name":(input_json['old_user_name']).lower()}
 
-		update_data=database.update_operator_demographics(input_data)
+		update_data=database.update_operator_profileusername(input_data)
+		if update_data==0:
+			return jsonify({"success":0,"message":"record not exist"})
+
+		update_name=database.update_operator_name(input_data)
+		if update_name==0:
+			return jsonify({"success":0,"message":"record not exist"})
+
 		return jsonify({"success":1,"message":"updated successfully"})
 	except Exception as e:
-		print("e3:",e)
+		print("e7:",e)
 		return jsonify({"success":0,"message":"unable to update"})
