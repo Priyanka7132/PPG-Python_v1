@@ -55,7 +55,7 @@ def update_patient_demographics(input_data):
 	collection = db[collection_name]
 
 	search_query = {"id":input_data["id"]}
-	newValues = {"$set": {"modified_at":input_data['modified_at'], "first_name":input_data['first_name'], "last_name":str(input_data['last_name']), "phone_number":str(input_data['phone_number']), "email":str(input_data['email']), "gender":str(input_data['gender']), "dob":str(input_data['dob']),"age_in_days":input_data['age_in_days'],"avatar": input_data['avatar'],"user_name": input_data['user_name']}}
+	newValues = {"$set": {"modified_at":input_data['modified_at'], "first_name":input_data['first_name'], "last_name":str(input_data['last_name']), "phone_number":str(input_data['phone_number']), "email":str(input_data['email']), "gender":str(input_data['gender']), "dob":str(input_data['dob']),"age_in_days":input_data['age_in_days'],"avatar": input_data['avatar'],"user_name": input_data['user_name'],"age":input_data['age']}}
 
 	result = collection.update_one(search_query,newValues)
 
@@ -203,3 +203,324 @@ def save_operator_login_details(input_data):
 	create_record = collection.insert_one(input_data)
 	return 'success'
 
+def create_patient_healthrecord(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_patient_healthrecord'
+	db = client[db_name]
+	collection = db[collection_name]
+	create_record = collection.insert_one(input_data)
+	return 'success'
+
+def get_patient_healthrecord(uhid):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_healthrecord'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"uhid":uhid, "is_active":True}
+	profile_data = collection.find(search_query,{'_id':0})
+	
+	arr_data = []
+	for x in profile_data:
+		arr_data.append(x)
+
+	return arr_data
+
+	return 'success'
+
+def update_patient_healthrecord(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_patient_healthrecord'
+	db = client[db_name]
+	collection = db[collection_name]
+
+	search_query = {"uhid":input_data['uhid'] }
+	newValues = {"$set": {"health_status":input_data['health_status'] }}
+
+	result = collection.update_one(search_query,newValues)
+
+	if result.matched_count > 0:
+		status = 1  #document updated
+	else:
+		status = 0  #no matching document found
+
+	return status
+
+
+def check_patient_healthrecord(uhid):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_healthrecord'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"uhid":uhid, "is_active":True}
+	result = collection.find(search_query,{'_id':0})
+
+	is_Found = 0
+	for i in result:
+		is_Found = 1
+
+	return is_Found
+
+
+def create_patient_calibration_record(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_patient_calibration_record'
+	db = client[db_name]
+	collection = db[collection_name]
+	create_record = collection.insert_one(input_data)
+	return 'success'
+
+
+def check_patient_calibration(uhid):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_calibration_record'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"uhid":uhid}
+	result = collection.find(search_query,{'_id':0})
+
+	is_Found = 0
+	for i in result:
+		is_Found = 1
+
+	return is_Found
+
+def check_patient_calibration_record(input_data):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_calibration_record'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"uhid":input_data['uhid'],"posture":input_data['posture'],"activity":input_data['activity'], "is_active":True}
+	result = collection.find(search_query,{'_id':0})
+
+	is_Found = 0
+	for i in result:
+		is_Found = 1
+
+	return is_Found
+
+def update_patient_calibration_record(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_patient_calibration_record'
+	db = client[db_name]
+	collection = db[collection_name]
+
+	search_query = {"uhid":input_data['uhid'],"patient_profile_id":input_data['patient_profile_id'],"posture":input_data['posture'],"activity":input_data['activity'] }
+
+	newValues = {"$set": {"modified_at":input_data['modified_at'],"measured_date":input_data['measured_date'],"bp1_sys":input_data['bp1_sys'],"bp1_dia":input_data['bp1_dia'],"bp1_measured_date":input_data['bp1_measured_date'],"bp2_sys":input_data['bp2_sys'],"bp2_dia":input_data['bp2_dia'],"bp2_measured_date":input_data['bp2_measured_date'],"calibration_status":input_data['calibration_status'],"bp1":input_data['bp1'],"bp2":input_data['bp2'],"ppg1_file":input_data['ppg1_file'],"ppg2_file":input_data['ppg2_file']}}
+
+	result = collection.update_one(search_query,newValues)
+
+	if result.matched_count > 0:
+		status = 1  #document updated
+	else:
+		status = 0  #no matching document found
+
+	return status
+
+
+def get_patient_calibration_record(uhid):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_calibration_record'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"uhid":uhid, "is_active":True}
+	profile_data = collection.find(search_query,{'_id':0})
+	
+	arr_data = []
+	for x in profile_data:
+		arr_data.append(x)
+
+	return arr_data
+
+	return 'success'
+
+def create_operator_sitedetails(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_operator_sitedetails'
+	db = client[db_name]
+	collection = db[collection_name]
+	create_record = collection.insert_one(input_data)
+	return 'success'
+
+
+def create_patient_sitedetails(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_patient_sitedetails'
+	db = client[db_name]
+	collection = db[collection_name]
+	create_record = collection.insert_one(input_data)
+	return 'success'
+
+
+def check_operator_sitedetails(operator_profile_id):
+	dbname = 'ppg'
+	collection_name = 'ppg_operator_sitedetails'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"operator_profile_id":operator_profile_id,"is_active":True}
+	result = collection.find(search_query,{'_id':0})
+
+	is_Found = 0
+	for i in result:
+		is_Found = 1
+
+	return is_Found
+
+def check_patient_sitedetails(patient_profile_id):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_sitedetails'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"patient_profile_id":patient_profile_id,"is_active":True}
+	result = collection.find(search_query,{'_id':0})
+
+	is_Found = 0
+	for i in result:
+		is_Found = 1
+
+	return is_Found
+
+def get_operator_sitedetails(operator_profile_id):
+	dbname = 'ppg'
+	collection_name = 'ppg_operator_sitedetails'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"operator_profile_id":operator_profile_id,"is_active":True}
+	profile_data = collection.find(search_query,{'_id':0})
+	
+	arr_data = []
+	for x in profile_data:
+		arr_data.append(x)
+
+	return arr_data
+
+	return 'success'
+
+
+def get_patient_sitedetails(patient_profile_id):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_sitedetails'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"patient_profile_id":patient_profile_id,"is_active":True}
+	profile_data = collection.find(search_query,{'_id':0})
+	
+	arr_data = []
+	for x in profile_data:
+		arr_data.append(x)
+
+	return arr_data
+
+	return 'success'
+
+
+def update_operator_sitedetails(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_operator_sitedetails'
+	db = client[db_name]
+	collection = db[collection_name]
+
+	search_query = {"operator_profile_id":input_data['operator_profile_id'],"is_active":True}
+
+	newValues = {"$set": {"modified_at":input_data['modified_at'],"device_details":input_data['device_details'],"device_address":input_data['device_address'],"device_brand":input_data['device_brand'],"site_name":input_data['site_name']}}
+
+	result = collection.update_one(search_query,newValues)
+
+	if result.matched_count > 0:
+		status = 1  #document updated
+	else:
+		status = 0  #no matching document found
+
+	return status
+
+
+
+def update_patient_sitedetails(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_patient_sitedetails'
+	db = client[db_name]
+	collection = db[collection_name]
+
+	search_query = {"patient_profile_id":input_data['patient_profile_id'],"is_active":True}
+
+	newValues = {"$set": {"modified_at":input_data['modified_at'],"device_details":input_data['device_details'],"device_address":input_data['device_address'],"device_brand":input_data['device_brand'],"site_name":input_data['site_name'],"operator_name":input_data['operator_name']}}
+
+	result = collection.update_one(search_query,newValues)
+
+	if result.matched_count > 0:
+		status = 1  #document updated
+	else:
+		status = 0  #no matching document found
+
+	return status
+
+
+def create_patient_measurement(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_patient_measurement'
+	db = client[db_name]
+	collection = db[collection_name]
+	create_record = collection.insert_one(input_data)
+	return 'success'
+
+
+def check_patient_measurement(uhid):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_measurement'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"uhid":uhid, "is_active":True}
+	result = collection.find(search_query,{'_id':0})
+
+	is_Found = 0
+	for i in result:
+		is_Found = 1
+
+	return is_Found
+
+
+def get_patient_measurement(uhid):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_measurement'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"uhid":uhid, "is_active":True}
+	profile_data = collection.find(search_query,{'_id':0})
+	
+	arr_data = []
+	for x in profile_data:
+		arr_data.append(x)
+
+	return arr_data
+
+	return 'success'
+
+def update_patient_measurement(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_patient_measurement'
+	db = client[db_name]
+	collection = db[collection_name]
+
+	search_query = {"uhid":input_data['uhid'],"id":input_data['id'] }
+
+	newValues = {"$set": {"modified_at":input_data['modified_at'],"measured_date":input_data['measured_date'],"bp":input_data['bp'],"bp_sys":input_data['bp_sys'],"bp_dia":input_data['bp_dia'],"bp_measured_date":input_data['bp_measured_date'],"ppg_file":input_data['ppg_file'],"posture":input_data['posture'],"activity":input_data['activity'],"heart_rate":input_data['heart_rate'],"temperature":input_data['temperature']}}
+
+	result = collection.update_one(search_query,newValues)
+
+	if result.matched_count > 0:
+		status = 1  #document updated
+	else:
+		status = 0  #no matching document found
+
+	return status
