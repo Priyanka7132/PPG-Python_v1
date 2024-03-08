@@ -524,3 +524,44 @@ def update_patient_measurement(input_data):
 		status = 0  #no matching document found
 
 	return status
+
+
+def create_bearer_token(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_bearer_token'
+	db = client[db_name]
+	collection = db[collection_name]
+	create_record = collection.insert_one(input_data)
+	return 'success'
+
+
+def check_bearer_token(account_id,secrect_key):
+	dbname = 'ppg'
+	collection_name = 'ppg_bearer_token'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"account_id":account_id,"secrect_key":secrect_key, "is_active":True}
+	result = collection.find(search_query,{'_id':0})
+
+	is_Found = 0
+	for i in result:
+		is_Found = 1
+
+	return is_Found
+
+
+def get_bearer_token(account_id,secrect_key):
+	dbname = 'ppg'
+	collection_name = 'ppg_bearer_token'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"account_id":account_id,"secrect_key":secrect_key, "is_active":True}
+	profile_data = collection.find(search_query,{'_id':0})
+
+	arr_data = []
+	for x in profile_data:
+		arr_data.append(x)
+
+	return arr_data

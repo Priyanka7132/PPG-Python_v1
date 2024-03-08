@@ -4,6 +4,10 @@ from ppg import datastore as database
 import uuid
 from datetime import datetime,timedelta
 import hashlib
+import base64
+import secrets
+import binascii
+from functools import wraps
 
 service_url = Blueprint('service_url', __name__)
 
@@ -11,8 +15,21 @@ service_url = Blueprint('service_url', __name__)
 def home():
 	return "Successfully runnig!"
 
+#function to validate request
+def account(param):
+	@wraps(param)
+	def account(*args, **kwargs):
+		if validate_bearer_token(request):
+			return validate_bearer_token(request)
+		else:
+			pass
+		return param(*args, **kwargs)
+
+	return account
+
 #create_patient_profile
 @service_url.route("/create/patient/profile", methods=['POST'])
+@account
 def create_patient_profile():
 	try:
 		input_json = request.get_json(force=True)
@@ -48,6 +65,7 @@ def create_patient_profile():
 
 #get_patient_profile
 @service_url.route("/get/patient/profile", methods=['GET'])
+@account
 def get_patient_profile():
 	try:
 		uhid=request.args.get('uhid',None)
@@ -86,6 +104,7 @@ def get_patient_profile():
 
 #update_patient_profile
 @service_url.route("/update/patient/profile", methods=['POST'])
+@account
 def update_patient_profile():
 	try:
 		input_json = request.get_json(force=True)
@@ -104,6 +123,7 @@ def update_patient_profile():
 
 #update_patient_all type of heath records
 @service_url.route("/update/patient/health/record", methods=['POST'])
+@account
 def update_patient_health_record():
 	try:
 		input_json = request.get_json(force=True)
@@ -126,6 +146,7 @@ def update_patient_health_record():
 
 #get_patient_profile
 @service_url.route("/get/patient/health/record", methods=['GET'])
+@account
 def get_patient_health_record():
 	try:
 		uhid=request.args.get('uhid',None)
@@ -147,6 +168,7 @@ def get_patienthealth_record(uhid):
 
 #create_operator_profile
 @service_url.route("/create/operator/profile", methods=['POST'])
+@account
 def create_operator_profile():
 	try:
 		input_json = request.get_json(force=True)
@@ -172,7 +194,7 @@ def create_operator_profile():
 
 		store_credentials = database.store_operator_credentials(credentials_detils)
 
-		profile_data = {"id":str(input_data['id']),"phone_number":str(input_json['phone_number']),"user_name":input_json['user_name']}
+		profile_data = {"id":str(input_data['id']),"phone_number":str(input_json['phone_number']),"user_name":(input_json['user_name']).lower()}
 
 		try:
 
@@ -203,11 +225,12 @@ def encode_md5(password):
 
 #get_operator_profile
 @service_url.route("/get/operator/profile", methods=['GET'])
+@account
 def get_operator_profile():
 	try:
 		user_name=request.args.get('user_name',None)
 		phone_number=request.args.get('phone_number',None)
-		get_profile=database.get_operator_demographics(user_name,phone_number)
+		get_profile=database.get_operator_demographics(user_name.lower(),phone_number)
 
 		try:
 			get_calibration=database.get_operator_sitedetails(get_profile[0]['id'])
@@ -223,12 +246,13 @@ def get_operator_profile():
 
 #update_operator_profile
 @service_url.route("/update/operator/profile", methods=['POST'])
+@account
 def update_operator_profile():
 	try:
 		input_json = request.get_json(force=True)
 		current_time = datetime.now()
 
-		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"user_name":input_json['user_name'], "phone_number": input_json['phone_number'],"email": input_json['email'], "avatar": input_json['avatar'], "department": input_json['department'], "gender":(input_json['gender']).lower(),"dob":input_json['dob']}
+		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"user_name":(input_json['user_name']).lower(), "phone_number": input_json['phone_number'],"email": input_json['email'], "avatar": input_json['avatar'], "department": input_json['department'], "gender":(input_json['gender']).lower(),"dob":input_json['dob']}
 
 		update_data=database.update_operator_demographics(input_data)
 
@@ -249,6 +273,7 @@ def update_operator_profile():
 
 #update operator site details
 @service_url.route("/update/operator/site/details", methods=['POST'])
+@account
 def update_operator_site_details():
 	try:
 		input_json = request.get_json(force=True)
@@ -266,6 +291,7 @@ def update_operator_site_details():
 
 #update operator site details
 @service_url.route("/update/patient/site/details", methods=['POST'])
+@account
 def update_patient_site_details():
 	try:
 		input_json = request.get_json(force=True)
@@ -283,6 +309,7 @@ def update_patient_site_details():
 
 #update_operator_profile
 @service_url.route("/update/operator/username", methods=['POST'])
+@account
 def update_operator_username():
 	try:
 		input_json = request.get_json(force=True)
@@ -308,6 +335,7 @@ def update_operator_username():
 
 #validate_operator_profile
 @service_url.route("/validate/operator/profile", methods=['POST'])
+@account
 def validate_operator_profile():
 	try:
 		input_json = request.get_json(force=True)
@@ -327,6 +355,7 @@ def validate_operator_profile():
 
 #login_operator_profile
 @service_url.route("/login/operator/profile", methods=['POST'])
+@account
 def login_operator_profile():
 	try:
 		input_json = request.get_json(force=True)
@@ -349,7 +378,7 @@ def login_operator_profile():
 		try:
 			get_site_data = database.get_operator_sitedetails(get_profile[0]['id'])
 
-			result = {"first_name": get_profile[0]['first_name'],"last_name": get_profile[0]['last_name'],"user_name":get_profile[0]['user_name'], "phone_number": get_profile[0]['phone_number'],"email": get_profile[0]['email'], "avatar": get_profile[0]['avatar'], "department": get_profile[0]['department'], "gender":(get_profile[0]['gender']).lower(),"dob":get_profile[0]['dob']}
+			result = {"first_name": get_profile[0]['first_name'],"last_name": get_profile[0]['last_name'],"user_name":(get_profile[0]['user_name']).lower(), "phone_number": get_profile[0]['phone_number'],"email": get_profile[0]['email'], "avatar": get_profile[0]['avatar'], "department": get_profile[0]['department'], "gender":(get_profile[0]['gender']).lower(),"dob":get_profile[0]['dob']}
 
 			site_data={"device_details":get_site_data[0]['device_details'], "device_address":get_site_data[0]['device_address'], "device_brand":get_site_data[0]['device_brand'],"site_name":get_site_data[0]['site_name']}
 
@@ -367,6 +396,7 @@ def login_operator_profile():
 
 #create_patient_ calibration
 @service_url.route("/create/patient/calibration", methods=['POST'])
+@account
 def create_patient_calibration():
 	try:
 		input_json = request.get_json(force=True)
@@ -404,6 +434,7 @@ def create_patient_calibration():
 
 #update_patient_ calibration
 @service_url.route("/update/patient/calibration", methods=['POST'])
+@account
 def update_patient_calibration():
 	try:
 		input_json = request.get_json(force=True)
@@ -442,6 +473,7 @@ def update_patient_calibration():
 
 #get_patient calibration 
 @service_url.route("/get/patient/calibration", methods=['GET'])
+@account
 def get_patient_calibration():
 	try:
 		uhid=request.args.get('uhid',None)
@@ -472,6 +504,7 @@ def getpatient_calibration(uhid):
 
 #create_patient_ measurement
 @service_url.route("/create/patient/measurement", methods=['POST'])
+@account
 def create_patient_measurement():
 	try:
 		input_json = request.get_json(force=True)
@@ -498,6 +531,7 @@ def create_patient_measurement():
 
 #get_patient calibration 
 @service_url.route("/get/patient/measurement", methods=['GET'])
+@account
 def get_patient_measurement():
 	try:
 		uhid=request.args.get('uhid',None)
@@ -518,6 +552,7 @@ def getpatient_measurement(uhid):
 
 #update_patient_ calibration
 @service_url.route("/update/patient/measurement", methods=['POST'])
+@account
 def update_patient_measurement():
 	try:
 		input_json = request.get_json(force=True)
@@ -556,3 +591,85 @@ def update_patient_measurement():
 	except Exception as e:
 		print("e1:",e)
 		return jsonify({"success":0,"message":"unable to update"})
+
+# Generate bearer token for the user
+def generate_bearer_token(account_id):
+	try:
+		secrect_key = secrets.token_hex(16)
+		security_data = f"{account_id}--{secrect_key}"
+		bin_value=binascii.hexlify(security_data.encode())
+		token = base64.b64encode(bin_value).decode()
+		return token,secrect_key
+	except Exception as e:
+		return jsonify({'success' : 0, 'message' : 'invalid token'}), 401
+
+#Decode bearer token for the user
+def decode_bearer_token(token_encoded):
+	try:
+		base64_decoded = base64.b64decode(token_encoded)
+		decoded_token = binascii.unhexlify(base64_decoded).decode()
+		return decoded_token
+	except Exception as e:
+		response = jsonify({'success' : 0, 'message' : 'invalid token'})
+		response.status_code = 401
+		return response
+
+#validate bearer token for the user
+def validate_bearer_token(request):
+	try:
+		breare_token = request.headers.get('Authorization').split(' ')[1] if 'Authorization' in request.headers else None
+		decode_bearer = decode_bearer_token(breare_token)
+		account_id, secrect_key = decode_bearer.split('--')
+		if database.check_bearer_token(account_id,secrect_key) == 1:
+			token_details = database.get_bearer_token(account_id,secrect_key)
+			expires_at = token_details[0]['expires_at']
+			if datetime.now() >= expires_at:
+
+				response = jsonify({'success' : 0, 'message' : 'invalid token'})
+				response.status_code = 401
+				return response
+
+		else:
+			response = jsonify({'success' : 0, 'message' : 'invalid token'})
+			response.status_code = 401
+			return response
+
+	except Exception as e:
+		response = jsonify({'success' : 0, 'message' : 'invalid token'})
+		response.status_code = 401
+		return response
+
+
+#create bearer token for user name and password
+@service_url.route("/bearer/session/create", methods=['POST'])
+def breare_session_create():
+	try:
+		input_json = request.get_json(force=True)
+		user_name=(input_json['user_name']).lower()
+
+		phone_number = None
+		if int(database.check_operator_demographics(user_name,phone_number)) ==0:
+			return jsonify({'success' : 0, 'message' : 'user not exist'})
+
+		password=encode_md5(input_json['password'])
+		if int(database.validate_operator_credentials(user_name,password)) ==0:
+			return jsonify({'success' : 0, 'message' : 'invalid credentials'}), 401
+
+		get_profile=database.get_operator_demographics(user_name,None)
+
+		header_authorization = request.headers.get('Authorization').split(' ')[1] if 'Authorization' in request.headers else None
+
+		if header_authorization == 'chrome':
+			# Generate bearer token
+			bearer_token, secrect_key = generate_bearer_token(get_profile[0]['id'])
+		else:
+			return jsonify({'success' : 0, 'message' : 'invalid token'}), 401
+
+		token_data = {"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "secrect_key": secrect_key, "account_id":get_profile[0]['id'],"expires_at":datetime.now()+timedelta(minutes = 5),"bearer_token":str(bearer_token),"is_active":True}
+
+		create_tokens = database.create_bearer_token(token_data)
+		return jsonify({"success": 1, "bearer_token": str(bearer_token)})
+
+	except Exception as e:
+		print("e8:",e)
+		return jsonify({"success":0,"message":"unable to create session"})
