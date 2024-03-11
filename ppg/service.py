@@ -659,7 +659,7 @@ def breare_session_create():
 
 		header_authorization = request.headers.get('Authorization').split(' ')[1] if 'Authorization' in request.headers else None
 
-		if header_authorization == 'chrome':
+		if header_authorization == '7731c839-d1a9-449d-97c8-d4fee7140dfb':
 			# Generate bearer token
 			bearer_token, secrect_key = generate_bearer_token(get_profile[0]['id'])
 		else:
