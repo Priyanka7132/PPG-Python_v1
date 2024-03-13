@@ -1,4 +1,4 @@
-from flask import Flask,request,jsonify
+from flask import Flask,request,jsonify,send_file
 from flask import Blueprint
 from ppg import datastore as database
 import uuid
@@ -673,3 +673,41 @@ def breare_session_create():
 	except Exception as e:
 		print("e8:",e)
 		return jsonify({"success":0,"message":"unable to create session"})
+
+# upload ppg csv file
+@service_url.route("/upload/ppg/csv/file", methods=['POST'])
+def upload_ppg_csv_file():
+	try:
+		if request.method == 'POST':
+
+			if 'file' not in request.files:
+				return jsonify({"success":0,"message":"no file part"})
+
+			file = request.files['file']
+
+			if file.filename == '':
+				return jsonify({"success":1,"message":"no selected file"})
+
+			if file:
+				# save_path = 'F:/Office Work/Helyxon/Environment/PPG/' + file.filename
+				save_path = '/home/PPG-Python/ppg_files/csv/' + file.filename
+				
+				file.save(save_path)
+				return jsonify({"success":1,"message":"file uploaded successfully","filename":str(file.filename)})
+
+	except Exception as e:
+		print("ee:",e)
+		return jsonify({"success":0,"message":"unable to upload"})
+
+#get uploaded file
+@service_url.route('/get/ppg/csv/file', methods=['GET'])
+def get_ppg_csv_file():
+	try:
+		file=request.args.get('file',None)
+		# file_path = 'F:/Office Work/Helyxon/Environment/PPG/' + file
+		file_path = '/home/PPG-Python/ppg_files/csv/' + file
+		return send_file(file_path, as_attachment=True)
+	except Exception as e:
+		print("ee:", e)
+		return jsonify({"success": 0, "message": "unable to get file"})
+		
