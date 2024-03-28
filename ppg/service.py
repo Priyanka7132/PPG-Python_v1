@@ -44,10 +44,19 @@ def create_patient_profile():
 		check_profile=database.check_patient_demographics(input_json['uhid'],input_json['phone_number'])
 
 		if check_profile == 0:
-			input_data={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "uhid": input_json['uhid'],"gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age":input_json['age'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"is_active":True}
+
+			try:
+				new_mr=generate_mr_number()
+			except Exception as e:
+				new_mr=None
+				print("mr issue:",e)
+
+			input_data={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "uhid": input_json['uhid'],"gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age":input_json['age'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"mr_number":new_mr,"is_active":True}
+
+
 			create_data=database.create_patient_demographics(input_data)
 
-			input_data2={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time,"patient_profile_id":input_data['id'], "uhid":input_json['uhid'], "health_status":input_json['health_status'],"is_active":True}
+			input_data2={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time,"patient_profile_id":input_data['id'], "uhid":input_json['uhid'], "health_status":input_json['health_status'],'medical_history':input_json['medical_history'],"consent_obtained":input_json['consent_obtained'],"calibration_needed":input_json['calibration_needed'],'calibration_protocol':input_json['calibration_protocol'],"is_active":True}
 			create_health_data=database.create_patient_healthrecord(input_data2)
 
 
@@ -63,6 +72,33 @@ def create_patient_profile():
 		print("e1:",e)
 		return jsonify({"success":0,"message":"unable to create"})
 
+def generate_mr_number():
+	try:
+		last_mr = database.last_patient_mr()
+		if last_mr == None:
+			new_mr_number = 'MR1'
+		else:
+			last_mr_number = int(last_mr[2:])
+			new_mr_number = 'MR'+str(last_mr_number+1)
+		check_mr = database.check_patient_mr(new_mr_number)
+		if check_mr == 1:
+			new_mr_status=0
+			while(new_mr_status==0):
+				current_mr_number = int(new_mr_number[2:])
+				new_mr_number = 'MR'+str(current_mr_number+1)
+				check_mr = database.check_patient_mr(new_mr_number)
+				if check_mr == 1:
+					continue
+				else:
+					new_mr_status=1
+					break
+		else:
+			pass
+		return new_mr_number
+	except Exception as e:
+		print("eeee:",e)
+		return None
+
 #get_patient_profile
 @service_url.route("/get/patient/profile", methods=['GET'])
 @account
@@ -70,14 +106,30 @@ def get_patient_profile():
 	try:
 		uhid=request.args.get('uhid',None)
 		phone_number=request.args.get('phone_number',None)
-		get_profile=database.get_patient_demographics(uhid,phone_number)
+		mr_number=request.args.get('mr_number',None)
+		get_profile=database.get_patient_demographics(uhid,phone_number,mr_number)
+		uhid=get_profile[0]['uhid']
 
 		try:
+			uhid=get_profile[0]['uhid']
 			health_data=get_patienthealth_record(uhid)
 			get_profile[0]['health_status']=health_data[0]['health_status']
 		except Exception as e:
 			print("e:",e)
+			get_profile[0]['health_status']=""
 			pass
+
+		try:
+			vital_data = database.get_patient_vitals(uhid)[0]
+			get_profile[0]['vital_details'] = vital_data
+		except Exception as e:
+			get_profile[0]['vital_details']={}
+
+		try:
+			health_record=get_patienthealth_record(uhid)
+			get_profile[0]['health_record']=health_record[0]
+		except Exception as e:
+			get_profile[0]['health_record']={}
 
 		try:
 			site_details=database.get_patient_sitedetails(get_profile[0]['id'])
@@ -130,7 +182,7 @@ def update_patient_health_record():
 		current_time = datetime.now()
 
 		if database.check_patient_healthrecord(input_json['uhid']) == 1:
-			input_data={"modified_at":current_time, "uhid":input_json['uhid'], "health_status":input_json['health_status']}
+			input_data={"modified_at":current_time, "uhid":input_json['uhid'], "health_status":input_json['health_status'],'medical_history':input_json['medical_history'],"consent_obtained":input_json['consent_obtained'],"calibration_needed":input_json['calibration_needed'],'calibration_protocol':input_json['calibration_protocol']}
 			update_data=database.update_patient_healthrecord(input_data)
 		else:
 			return jsonify({"success":0,"message":"record not exist"})
@@ -151,6 +203,8 @@ def get_patient_health_record():
 	try:
 		uhid=request.args.get('uhid',None)
 		get_profile=get_patienthealth_record(uhid)
+		vital_data = database.get_patient_vitals(uhid)
+		get_profile[0]['vital_details'] = vital_data
 		return jsonify({"success":1,"message":get_profile})
 	except Exception as e:
 		print("e2:",e)
@@ -406,7 +460,7 @@ def create_patient_calibration():
 		check_profile=database.check_patient_demographics(input_json['uhid'],None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None)
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
 
 			if database.check_patient_calibration(input_json['uhid'])==1:
 				print("here1")
@@ -446,7 +500,7 @@ def update_patient_calibration():
 		check_profile=database.check_patient_demographics(input_json['uhid'],None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None)
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
 
 			check_data=database.check_patient_calibration_record(input_json)
 
@@ -502,6 +556,74 @@ def getpatient_calibration(uhid):
 		return []
 
 
+#create_patient_ vitals
+@service_url.route("/create/patient/vitals", methods=['POST'])
+@account
+def create_patient_vitals():
+	try:
+		input_json = request.get_json(force=True)
+		if 'uhid' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
+
+		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+
+		if check_profile == 1:
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+
+			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"weight":input_json['weight'],"height":input_json['height'],"is_active":True}
+
+			create_data=database.create_patientvitals(current_data)
+
+			return jsonify({"success":1,"message":"created successfully"})
+		else:
+			return jsonify({"success":0,"message":"profile not exist for this uhid"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to create"})
+
+#update_patient_ vitals
+@service_url.route("/update/patient/vitals", methods=['POST'])
+@account
+def update_patient_vitals():
+	try:
+		input_json = request.get_json(force=True)
+		if 'uhid' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
+
+		if 'id' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'id is missing'})
+
+		current_time = datetime.now()
+
+		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+
+		if check_profile == 1:
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+
+			check_data=database.check_patient_vitals(input_json['uhid'])
+
+			if check_data==1:
+
+				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"weight":input_json['weight'],"height":input_json['height']}
+
+				update_data=database.update_patient_vitals(input_data)
+
+				if update_data == 1:
+					return jsonify({"success":1,"message":"updated successfully"})
+				else:
+					return jsonify({"success":1,"message":"vitals record not found"})
+
+			else:
+				return jsonify({"success":0,"message":"vitals not found"})
+
+		else:
+			return jsonify({"success":0,"message":"profile not exist for this uhid"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to update"})
+
 #create_patient_ measurement
 @service_url.route("/create/patient/measurement", methods=['POST'])
 @account
@@ -514,7 +636,7 @@ def create_patient_measurement():
 		check_profile=database.check_patient_demographics(input_json['uhid'],None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None)
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
 
 			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'], "posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'], "is_active":True}
 
@@ -567,7 +689,7 @@ def update_patient_measurement():
 		check_profile=database.check_patient_demographics(input_json['uhid'],None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None)
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
 
 			check_data=database.check_patient_measurement(input_json['uhid'])
 
@@ -591,6 +713,99 @@ def update_patient_measurement():
 	except Exception as e:
 		print("e1:",e)
 		return jsonify({"success":0,"message":"unable to update"})
+
+
+
+#create_patient_ profile based measurement
+@service_url.route("/create/patient/profile/measurement", methods=['POST'])
+@account
+def create_patient_profile_measurement():
+	try:
+		input_json = request.get_json(force=True)
+		if 'uhid' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
+
+		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+
+		if check_profile == 1:
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+
+			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'], "posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'], "is_active":True}
+
+			create_data=database.create_patient_profile_measurement(current_data)
+
+			return jsonify({"success":1,"message":"created successfully"})
+		else:
+			return jsonify({"success":0,"message":"profile not exist for this uhid"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to create"})
+
+
+#get_patient profile based measurement 
+@service_url.route("/get/patient/profile/measurement", methods=['GET'])
+@account
+def get_patient_profile_measurement():
+	try:
+		uhid=request.args.get('uhid',None)
+		get_calibration=getpatient_profile_measurement(uhid)
+		return jsonify({"success":1,"message":get_calibration})
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to get"})
+
+#get_patient profile based  measurement
+def getpatient_profile_measurement(uhid):
+	try:
+		get_calibration=database.get_patient_profile_measurement(uhid)
+		return get_calibration
+	except Exception as e:
+		print("e5:",e)
+		return []
+
+#update_patient_ profile based  mesaurement
+@service_url.route("/update/patient/profile/measurement", methods=['POST'])
+@account
+def update_patient_profile_measurement():
+	try:
+		input_json = request.get_json(force=True)
+		if 'uhid' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
+
+		if 'id' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'id is missing'})
+
+		current_time = datetime.now()
+
+		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+
+		if check_profile == 1:
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+
+			check_data=database.check_patient_profile_measurement(input_json['uhid'])
+
+			if check_data==1:
+
+				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'] , "bp_dia":input_json['bp_dia'] ,"bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'],"posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature']}
+
+				update_data=database.update_patient_profile_measurement(input_data)
+
+				if update_data == 1:
+					return jsonify({"success":1,"message":"updated successfully"})
+				else:
+					return jsonify({"success":1,"message":"profile measurement record not found"})
+
+			else:
+				return jsonify({"success":0,"message":"profile measurement not found"})
+
+		else:
+			return jsonify({"success":0,"message":"profile not exist for this uhid"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to update"})
+
 
 # Generate bearer token for the user
 def generate_bearer_token(account_id):

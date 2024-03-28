@@ -10,17 +10,19 @@ def create_patient_demographics(input_data):
 	create_record = collection.insert_one(input_data)
 	return 'success'
 
-def get_patient_demographics(uhid,phone_number):
+def get_patient_demographics(uhid,phone_number,mr_number):
 	dbname = 'ppg'
 	collection_name = 'ppg_patient_demographics'
 	db = client[dbname]
 	collection = db[collection_name]
 
-	if uhid != None:
+	if uhid != None and uhid != 'null':
 		search_query = {"uhid":uhid, "is_active":True}
-	else:
+	elif mr_number != None and mr_number != 'null':
+		search_query = {"mr_number":mr_number, "is_active":True}
+	elif phone_number != None and phone_number != 'null':
 		search_query = {"phone_number":phone_number, "is_active":True}
-
+	
 	report_data = collection.find(search_query,{'_id':0})
 	arr_data = []
 	for x in report_data:
@@ -46,6 +48,39 @@ def check_patient_demographics(uhid,phone_number):
 		is_Found = 1
 
 	return is_Found
+
+
+def check_patient_mr(mr_number):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_demographics'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"mr_number":mr_number,}
+	result = collection.find(search_query,{'_id':0})
+
+	is_Found = 0
+	for i in result:
+		is_Found = 1
+
+	return is_Found
+
+
+def last_patient_mr():
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_demographics'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	result = list(collection.find().sort('created_at', -1).limit(1))
+
+	try:
+		last_patient_mr=result[0]['mr_number']
+	except:
+		last_patient_mr=None
+
+
+	return last_patient_mr
 
 
 def update_patient_demographics(input_data):
@@ -464,6 +499,68 @@ def update_patient_sitedetails(input_data):
 	return status
 
 
+def create_patientvitals(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_patient_vitals'
+	db = client[db_name]
+	collection = db[collection_name]
+	create_record = collection.insert_one(input_data)
+	return 'success'
+
+
+def check_patient_vitals(uhid):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_vitals'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"uhid":uhid, "is_active":True}
+	result = collection.find(search_query,{'_id':0})
+
+	is_Found = 0
+	for i in result:
+		is_Found = 1
+
+	return is_Found
+
+def get_patient_vitals(uhid):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_vitals'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"uhid":uhid, "is_active":True}
+	profile_data = collection.find(search_query,{'_id':0})
+	
+	arr_data = []
+	for x in profile_data:
+		arr_data.append(x)
+
+	return arr_data
+
+	return 'success'
+
+
+def update_patient_vitals(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_patient_vitals'
+	db = client[db_name]
+	collection = db[collection_name]
+
+	search_query = {"uhid":input_data['uhid'],"id":input_data['id'] }
+
+	newValues = {"$set": {"modified_at":input_data['modified_at'],"bp":input_data['bp'], "bp_sys":input_data['bp_sys'], "bp_dia":input_data['bp_dia'], "heart_rate":input_data['heart_rate'], "temperature":input_data['temperature'],"weight":input_data['weight'],"height":input_data['height']}}
+
+	result = collection.update_one(search_query,newValues)
+
+	if result.matched_count > 0:
+		status = 1  #document updated
+	else:
+		status = 0  #no matching document found
+
+	return status
+
+
 def create_patient_measurement(input_data):
 	db_name = 'ppg'
 	collection_name = 'ppg_patient_measurement'
@@ -524,6 +621,70 @@ def update_patient_measurement(input_data):
 		status = 0  #no matching document found
 
 	return status
+
+
+
+def create_patient_profile_measurement(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_patient_profile_measurement'
+	db = client[db_name]
+	collection = db[collection_name]
+	create_record = collection.insert_one(input_data)
+	return 'success'
+
+
+def check_patient_profile_measurement(uhid):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_profile_measurement'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"uhid":uhid, "is_active":True}
+	result = collection.find(search_query,{'_id':0})
+
+	is_Found = 0
+	for i in result:
+		is_Found = 1
+
+	return is_Found
+
+
+def get_patient_profile_measurement(uhid):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_profile_measurement'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"uhid":uhid, "is_active":True}
+	profile_data = collection.find(search_query,{'_id':0})
+	
+	arr_data = []
+	for x in profile_data:
+		arr_data.append(x)
+
+	return arr_data
+
+	return 'success'
+
+def update_patient_profile_measurement(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_patient_profile_measurement'
+	db = client[db_name]
+	collection = db[collection_name]
+
+	search_query = {"uhid":input_data['uhid'],"id":input_data['id'] }
+
+	newValues = {"$set": {"modified_at":input_data['modified_at'],"measured_date":input_data['measured_date'],"bp":input_data['bp'],"bp_sys":input_data['bp_sys'],"bp_dia":input_data['bp_dia'],"bp_measured_date":input_data['bp_measured_date'],"ppg_file":input_data['ppg_file'],"posture":input_data['posture'],"activity":input_data['activity'],"heart_rate":input_data['heart_rate'],"temperature":input_data['temperature']}}
+
+	result = collection.update_one(search_query,newValues)
+
+	if result.matched_count > 0:
+		status = 1  #document updated
+	else:
+		status = 0  #no matching document found
+
+	return status
+
 
 
 def create_bearer_token(input_data):
