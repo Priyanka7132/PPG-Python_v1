@@ -1,0 +1,29 @@
+##%% Copyright (c) iMedrix  - All Rights Reserved
+##%
+##% Program Name: config
+##% Product Version Details: 1.0
+##% Description: Default Parameters used for BP Estimation
+##%
+##% NOTICE: All information contained herein is, and remains the property of iMedrix
+##%         The intellectual and technical concepts contained herein are proprietary to iMedrix
+##%         are protected by copyright law. Dissemination of this information or reproduction of this material
+##%         is strictly forbidden unless prior written permission is obtained from iMedrix Systems.
+##%
+##% Author: Pramod - DSP Team
+##% Latest Update:
+
+systolicBaseModel = './ppg/BP_Estimation_Models_Files/systolicModel_R11-1_V0-1.onnx'
+diastolicBaseModel = './ppg/BP_Estimation_Models_Files/diastolicModel_R11-1_V0-1.onnx'
+systolicFtModel = './ppg/BP_Estimation_Models_Files/systolicModel_FT_R11-1_V0-1.onnx'
+diastolicFtModel = './ppg/BP_Estimation_Models_Files/diastolicModel_FT_R11-1_V0-1.onnx'
+
+reqFS = 500
+dataDuration = 20
+windowFrame = 8
+
+class config():
+
+    def __init__(self,sbpBaseModel=systolicBaseModel, dbpBaseModel=diastolicBaseModel,
+                 requiredFs=reqFS, duration=dataDuration,
+                 winFrame=windowFrame, sbpFtModel=systolicFtModel, dbpFtModel=diastolicFtModel):
+        self.var

@@ -90,7 +90,7 @@ def update_patient_demographics(input_data):
 	collection = db[collection_name]
 
 	search_query = {"id":input_data["id"]}
-	newValues = {"$set": {"modified_at":input_data['modified_at'], "first_name":input_data['first_name'], "last_name":str(input_data['last_name']), "phone_number":str(input_data['phone_number']), "email":str(input_data['email']), "gender":str(input_data['gender']), "dob":str(input_data['dob']),"age_in_days":input_data['age_in_days'],"avatar": input_data['avatar'],"user_name": input_data['user_name'],"age":input_data['age']}}
+	newValues = {"$set": {"modified_at":input_data['modified_at'], "first_name":input_data['first_name'], "last_name":str(input_data['last_name']), "phone_number":str(input_data['phone_number']), "email":str(input_data['email']), "gender":str(input_data['gender']), "dob":str(input_data['dob']),"age_in_days":input_data['age_in_days'],"avatar": input_data['avatar'],"user_name": input_data['user_name'],"age":input_data['age'],"mr_number":input_data['mr_number']}}
 
 	result = collection.update_one(search_query,newValues)
 

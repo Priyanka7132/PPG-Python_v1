@@ -8,6 +8,9 @@ import base64
 import secrets
 import binascii
 from functools import wraps
+import json
+from ppg.BP_Estimation_Models_Files import main
+import os
 
 service_url = Blueprint('service_url', __name__)
 
@@ -168,7 +171,7 @@ def update_patient_profile():
 		input_json = request.get_json(force=True)
 		current_time = datetime.now()
 
-		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'], "phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"age":input_json['age']}
+		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'], "phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"age":input_json['age'],"mr_number":input_json['mr_number']}
 		update_data=database.update_patient_demographics(input_data)
 
 		if update_data==0:
@@ -932,3 +935,38 @@ def get_ppg_csv_file():
 		print("ee:", e)
 		return jsonify({"success": 0, "message": "unable to get file"})
 		
+
+#create_patient_ bp using onnx models
+@service_url.route("/estimate/patient/bp", methods=['POST'])
+@account
+def estimate_patient_bp():
+	try:
+		if request.method == 'POST':
+
+			if 'file' not in request.files:
+				return jsonify({"success":0,"message":"no file part"})
+
+			file = request.files['file']
+
+			if file.filename == '':
+				return jsonify({"success":1,"message":"no selected file"})
+			
+			if file:
+				# save_path = 'F:/Office Work/Helyxon/Environment/PPG/' + file.filename
+				save_path = '/home/PPG-Python/ppg_files/bp_estimation_files/' + file.filename
+				file.save(save_path)
+
+			samplingf= int(request.form.get("samplingf"))
+			modelselect= str(request.form.get("modelselect"))
+			testid, extension = os.path.splitext(file.filename)
+
+			result = main.estimateBP(testid, save_path, samplingf, modelselect)
+			result = json.loads(result)
+			
+			return jsonify({"success":1,"message":result})
+
+	except Exception as e:
+		print("ee:",e)
+		return jsonify({"success":0,"message":"unable to estimate"})
+
+
