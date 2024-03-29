@@ -51,11 +51,11 @@ def create_patient_profile():
 			# 	new_mr=None
 			# 	print("mr issue:",e)
 
-			check_mr = database.check_patient_mr((input_json['mr_number']).uppper())
+			check_mr = database.check_patient_mr((input_json['mr_number']).upper())
 			if check_mr == 1:
 				return jsonify({'success' : 0, 'message' : 'mr_number already exist'})
 			else:
-				new_mr = (input_json['mr_number']).uppper()
+				new_mr = (input_json['mr_number']).upper()
 
 			input_data={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "uhid": input_json['uhid'],"gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age":input_json['age'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"mr_number":new_mr,"is_active":True}
 
