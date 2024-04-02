@@ -726,3 +726,66 @@ def get_bearer_token(account_id,secrect_key):
 		arr_data.append(x)
 
 	return arr_data
+
+
+def create_calibrationprotocol(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_calibration_protocol'
+	db = client[db_name]
+	collection = db[collection_name]
+	create_record = collection.insert_one(input_data)
+	return 'success'
+
+def get_calibrationprotocol(query_type,user_name,calibration_id):
+	dbname = 'ppg'
+	collection_name = 'ppg_calibration_protocol'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	if query_type==1:
+		search_query = {"user_name":user_name}
+	else:
+		search_query = {"id":calibration_id}
+
+	result = collection.find(search_query,{'_id':0})
+
+	final_result = []
+	for i in result:
+		final_result.append(i)
+
+	return final_result
+
+def update_calibrationprotocol(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_calibration_protocol'
+	db = client[db_name]
+	collection = db[collection_name]
+
+	search_query = {"id":input_data['id'],"user_name":input_data['user_name'] }
+
+	newValues = {"$set": {"modified_at":input_data['modified_at'],"calibration_protocol_name":input_data['calibration_protocol_name'],"calibration":input_data['calibration']}}
+
+	result = collection.update_one(search_query,newValues)
+
+	if result.matched_count > 0:
+		status = 1  #document updated
+	else:
+		status = 0  #no matching document found
+
+	return status
+
+
+def check_calibrationprotocol(user_name,calibration_id):
+	dbname = 'ppg'
+	collection_name = 'ppg_calibration_protocol'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"user_name":user_name,"id":calibration_id}
+	result = collection.find(search_query,{'_id':0})
+
+	is_Found = 0
+	for i in result:
+		is_Found = 1
+
+	return is_Found

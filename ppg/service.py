@@ -475,14 +475,18 @@ def create_patient_calibration():
 				print("here1")
 				return jsonify({"success":1,"message":"already created"})
 
-			calibration_list=[
-			{"patient_profile_id":get_profile[0]['id'], "posture":"sitting", "activity":"induced", "calibration_name":"Calibration 1"},
-			{"patient_profile_id":get_profile[0]['id'], "posture":"sitting", "activity":"rest", "calibration_name":"Calibration 2"},
-			{"patient_profile_id":get_profile[0]['id'], "posture":"supine", "activity":"induced", "calibration_name":"Calibration 3"},
-			{"patient_profile_id":get_profile[0]['id'], "posture":"supine", "activity":"rest", "calibration_name":"Calibration 4"}]
+
+			get_data = database.get_calibrationprotocol(0,None,input_json['calibration_protocol_id'])
+			calibration_list=get_data[0]['calibration']
+
+			# calibration_list=[
+			# {"patient_profile_id":get_profile[0]['id'], "posture":"sitting", "activity":"induced", "calibration_name":"Calibration 1"},
+			# {"patient_profile_id":get_profile[0]['id'], "posture":"sitting", "activity":"rest", "calibration_name":"Calibration 2"},
+			# {"patient_profile_id":get_profile[0]['id'], "posture":"supine", "activity":"induced", "calibration_name":"Calibration 3"},
+			# {"patient_profile_id":get_profile[0]['id'], "posture":"supine", "activity":"rest", "calibration_name":"Calibration 4"}]
 
 			for i in calibration_list:
-				current_data={"id":str(uuid.uuid4()),"created_at":datetime.now(), "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp1":None, "bp1_sys":None , "bp1_dia":None ,"bp1_measured_date":None, "bp2":None, "bp2_sys":None, "bp2_dia":None ,"bp2_measured_date":None,"calibration_status":False, "measured_date":None, "ppg1_file":"","ppg2_file":"", "is_active":True}
+				current_data={"id":str(uuid.uuid4()),"created_at":datetime.now(), "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp1":None, "bp1_sys":None , "bp1_dia":None ,"bp1_measured_date":None, "bp2":None, "bp2_sys":None, "bp2_dia":None ,"bp2_measured_date":None,"calibration_status":False, "measured_date":None, "ppg1_file":"","ppg2_file":"", "is_active":True,"patient_profile_id":get_profile[0]['id']}
 				current_data.update(i)
 				create_data=database.create_patient_calibration_record(current_data)
 
@@ -554,7 +558,7 @@ def getpatient_calibration(uhid):
 		for i in get_calibration:
 			if i['calibration_status']==True:
 				calibration_count+=1
-		if calibration_count == 4:
+		if calibration_count == len(get_calibration):
 			get_calibration[0]['calibration_overall_status']=True
 		else:
 			get_calibration[0]['calibration_overall_status']=False
@@ -647,7 +651,7 @@ def create_patient_measurement():
 		if check_profile == 1:
 			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
 
-			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'], "posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'], "is_active":True}
+			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'], "posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'], "is_active":True,"refbp":input_json['refbp']}
 
 			create_data=database.create_patient_measurement(current_data)
 
@@ -704,7 +708,7 @@ def update_patient_measurement():
 
 			if check_data==1:
 
-				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'] , "bp_dia":input_json['bp_dia'] ,"bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'],"posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature']}
+				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'] , "bp_dia":input_json['bp_dia'] ,"bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'],"posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"refbp":input_json['refbp']}
 
 				update_data=database.update_patient_measurement(input_data)
 
@@ -970,3 +974,96 @@ def estimate_patient_bp():
 		return jsonify({"success":0,"message":"unable to estimate"})
 
 
+#create_patient_ calibration protocol
+@service_url.route("/create/calibration/protocol", methods=['POST'])
+@account
+def create_calibration_protocol():
+	try:
+
+		input_json = request.get_json(force=True)
+		if 'user_name' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'user_name is missing'})
+
+		for i in input_json['calibration']:
+			i.update({"id":str(uuid.uuid4())})
+
+		input_data = {"id":str(uuid.uuid4()),"created_at":datetime.now(), "modified_at":datetime.now()}
+		input_data.update(input_json)
+		get_profile=database.get_operator_demographics(input_data['user_name'],None)
+
+		if len(get_profile) != 0:
+			create_data=database.create_calibrationprotocol(input_data)
+			return jsonify({"success":1,"message":"created successfully"})
+		else:
+			return jsonify({"success":0,"message":"profile not exist for this user_name"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to create"})
+
+
+#get_patient_ calibration protocol
+@service_url.route("/get/calibration/protocol", methods=['GET'])
+@account
+def get_calibration_protocol():
+	"""
+	Get the calibration protocol for a user.
+
+	This function receives the user's name, calibration protocol ID, and calibration type as query parameters.
+	It retrieves the calibration protocol based on the provided parameters.
+
+	Returns:
+		A JSON response containing the calibration protocol data.
+
+	Raises:
+		Exception: If there is an error during the retrieval process.
+	"""
+	try:
+		user_name = request.args.get('user_name', None)
+		calibration_id = request.args.get('calibration_id', None)
+		calibration_type = request.args.get('calibration_type', 1)
+		get_data = database.get_calibrationprotocol(calibration_type, user_name, calibration_id)
+		return jsonify({"success": 1, "message": get_data})
+
+	except Exception as e:
+		print("e1:", e)
+		return jsonify({"success": 0, "message": "unable to get"})
+
+#update_patient_ calibration protocol
+@service_url.route("/update/calibration/protocol", methods=['POST'])
+@account
+def update_calibration_protocol():
+
+	"""
+	Update the calibration protocol for a user.
+
+	This function receives a JSON input containing the user's name and the calibration protocol ID.
+	It checks if the user profile exists and updates the calibration protocol if it does.
+	If the calibration protocol ID does not exist, it returns an error message.
+
+	Returns:
+		A JSON response indicating the success or failure of the update.
+
+	Raises:
+		Exception: If there is an error during the update process.
+	"""
+	try:
+		input_json = request.get_json(force=True)
+		if 'user_name' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'user_name is missing'})
+
+		get_profile = database.get_operator_demographics(input_json['user_name'], None)
+		if len(get_profile) != 0:
+			input_json.update({"modified_at": datetime.now()})
+
+			if database.check_calibrationprotocol(input_json['user_name'], input_json['id']) == 1:
+				update_data = database.update_calibrationprotocol(input_json)
+				return jsonify({"success": 1, "message": "updated successfully"})
+			else:
+				return jsonify({"success": 1, "message": "id does not exist"})
+		else:
+			return jsonify({"success": 0, "message": "profile does not exist for this user_name"})
+
+	except Exception as e:
+		print("e1:", e)
+		return jsonify({"success": 0, "message": "unable to update"})
