@@ -9,7 +9,7 @@ import secrets
 import binascii
 from functools import wraps
 import json
-from ppg.BP_Estimation_Models_Files import main
+from ppg.BP_Estimation_Models_Files import main as onnx_model
 import os
 
 service_url = Blueprint('service_url', __name__)
@@ -964,7 +964,7 @@ def estimate_patient_bp():
 			modelselect= str(request.form.get("modelselect"))
 			testid, extension = os.path.splitext(file.filename)
 
-			result = main.estimateBP(testid, save_path, samplingf, modelselect)
+			result = onnx_model.estimateBP(testid, save_path, samplingf, modelselect)
 			result = json.loads(result)
 			
 			return jsonify({"success":1,"message":result})
