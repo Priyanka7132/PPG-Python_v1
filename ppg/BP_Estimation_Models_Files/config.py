@@ -14,8 +14,12 @@
 
 systolicBaseModel = './ppg/BP_Estimation_Models_Files/systolicModel_R11-1_V0-1.onnx'
 diastolicBaseModel = './ppg/BP_Estimation_Models_Files/diastolicModel_R11-1_V0-1.onnx'
-systolicFtModel = './ppg/BP_Estimation_Models_Files/systolicModel_FT_R11-1_V0-1.onnx'
-diastolicFtModel = './ppg/BP_Estimation_Models_Files/diastolicModel_FT_R11-1_V0-1.onnx'
+# systolicFtModel = './ppg/BP_Estimation_Models_Files/systolicModel_FT_R11-1_V0-1.onnx'
+# diastolicFtModel = './ppg/BP_Estimation_Models_Files/diastolicModel_FT_R11-1_V0-1.onnx'
+
+systolicFtModel = './ppg/BP_Estimation_Models_Files/systolicModel_FT_R11-1_V0-3.onnx'
+diastolicFtModel = './ppg/BP_Estimation_Models_Files/diastolicModel_FT_R11-1_V0-3.onnx'
+
 
 reqFS = 500
 dataDuration = 20

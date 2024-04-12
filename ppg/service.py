@@ -54,11 +54,16 @@ def create_patient_profile():
 			# 	new_mr=None
 			# 	print("mr issue:",e)
 
-			check_mr = database.check_patient_mr((input_json['mr_number']).upper())
-			if check_mr == 1:
-				return jsonify({'success' : 0, 'message' : 'mr_number already exist'})
+			if len(input_json['mr_number'])!=0:
+
+				check_mr = database.check_patient_mr((input_json['mr_number']).upper())
+				if check_mr == 1:
+					return jsonify({'success' : 0, 'message' : 'mr_number already exist'})
+				else:
+					new_mr = (input_json['mr_number']).upper()
 			else:
-				new_mr = (input_json['mr_number']).upper()
+				new_mr = (input_json['mr_number'])
+
 
 			input_data={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "uhid": input_json['uhid'],"gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age":input_json['age'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"mr_number":new_mr,"is_active":True}
 
@@ -246,8 +251,13 @@ def create_operator_profile():
 		if database.check_operator_demographics((input_json['user_name']).lower(),None) ==1:
 			return jsonify({'success' : 0, 'message' : 'user_name already exist'})
 
+		try:
+			input_json['user_type']
+		except:
+			input_json['user_type'] = 'operator'
 
-		input_data={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"user_name": (input_json['user_name']).lower(), "phone_number": input_json['phone_number'],"email": input_json['email'], "avatar": input_json['avatar'], "department": input_json['department'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"is_active":True}
+
+		input_data={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"user_name": (input_json['user_name']).lower(), "phone_number": input_json['phone_number'],"email": input_json['email'], "avatar": input_json['avatar'], "department": input_json['department'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"is_active":True,"user_type":(input_json['user_type']).lower()}
 
 		create_profile=database.create_operator_demographics(input_data)
 
@@ -257,7 +267,7 @@ def create_operator_profile():
 
 		store_credentials = database.store_operator_credentials(credentials_detils)
 
-		profile_data = {"id":str(input_data['id']),"phone_number":str(input_json['phone_number']),"user_name":(input_json['user_name']).lower()}
+		profile_data = {"id":str(input_data['id']),"phone_number":str(input_json['phone_number']),"user_name":(input_json['user_name']).lower(),"user_type":(input_json['user_type']).lower()}
 
 		try:
 
@@ -315,7 +325,7 @@ def update_operator_profile():
 		input_json = request.get_json(force=True)
 		current_time = datetime.now()
 
-		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"user_name":(input_json['user_name']).lower(), "phone_number": input_json['phone_number'],"email": input_json['email'], "avatar": input_json['avatar'], "department": input_json['department'], "gender":(input_json['gender']).lower(),"dob":input_json['dob']}
+		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"user_name":(input_json['user_name']).lower(), "phone_number": input_json['phone_number'],"email": input_json['email'], "avatar": input_json['avatar'], "department": input_json['department'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"user_type":(input_json['user_type']).lower()}
 
 		update_data=database.update_operator_demographics(input_data)
 
@@ -476,14 +486,14 @@ def create_patient_calibration():
 				return jsonify({"success":1,"message":"already created"})
 
 
-			get_data = database.get_calibrationprotocol(0,None,input_json['calibration_protocol_id'])
-			calibration_list=get_data[0]['calibration']
+			# get_data = database.get_calibrationprotocol(0,None,input_json['calibration_protocol_id'])
+			# calibration_list=get_data[0]['calibration']
 
-			# calibration_list=[
-			# {"patient_profile_id":get_profile[0]['id'], "posture":"sitting", "activity":"induced", "calibration_name":"Calibration 1"},
-			# {"patient_profile_id":get_profile[0]['id'], "posture":"sitting", "activity":"rest", "calibration_name":"Calibration 2"},
-			# {"patient_profile_id":get_profile[0]['id'], "posture":"supine", "activity":"induced", "calibration_name":"Calibration 3"},
-			# {"patient_profile_id":get_profile[0]['id'], "posture":"supine", "activity":"rest", "calibration_name":"Calibration 4"}]
+			calibration_list=[
+			{"patient_profile_id":get_profile[0]['id'], "posture":"sitting", "activity":"induced", "calibration_name":"Calibration 1"},
+			{"patient_profile_id":get_profile[0]['id'], "posture":"sitting", "activity":"rest", "calibration_name":"Calibration 2"},
+			{"patient_profile_id":get_profile[0]['id'], "posture":"supine", "activity":"induced", "calibration_name":"Calibration 3"},
+			{"patient_profile_id":get_profile[0]['id'], "posture":"supine", "activity":"rest", "calibration_name":"Calibration 4"}]
 
 			for i in calibration_list:
 				current_data={"id":str(uuid.uuid4()),"created_at":datetime.now(), "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp1":None, "bp1_sys":None , "bp1_dia":None ,"bp1_measured_date":None, "bp2":None, "bp2_sys":None, "bp2_dia":None ,"bp2_measured_date":None,"calibration_status":False, "measured_date":None, "ppg1_file":"","ppg2_file":"", "is_active":True,"patient_profile_id":get_profile[0]['id']}
@@ -1067,3 +1077,155 @@ def update_calibration_protocol():
 	except Exception as e:
 		print("e1:", e)
 		return jsonify({"success": 0, "message": "unable to update"})
+
+
+#create admin site
+@service_url.route("/create/admin/site", methods=['POST'])
+@account
+def create_admin_site():
+
+	try:
+		input_json = request.get_json(force=True)
+		if 'user_name' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'user_name is missing'})
+
+		get_profile = database.get_operator_demographics(input_json['user_name'], None)
+		if len(get_profile) != 0:
+
+			input_data=({"id":str(uuid.uuid4()),"created_at":datetime.now(), "modified_at":datetime.now(), "site_name":input_json['site_name'],"site_address":input_json['site_address'], "is_active":True})
+			create_site = database.create_adminsite(input_data)
+			return jsonify({"success": 1, "message": "created successfully"})
+
+		else:
+			return jsonify({"success": 0, "message": "profile does not exist for this user_name"})
+
+	except Exception as e:
+		print("e1:", e)
+		return jsonify({"success": 0, "message": "unable to create"})
+
+#get admin site
+@service_url.route("/get/admin/site", methods=['GET'])
+@account
+def get_admin_site():
+
+	try:
+		user_name=request.args.get('user_name',None)
+		get_profile = database.get_operator_demographics(user_name, None)
+		if len(get_profile) != 0:
+			get_site = database.get_adminsite()
+			return jsonify({"success": 1, "message": get_site})
+		else:
+			return jsonify({"success": 0, "message": "profile does not exist for this user_name"})
+
+	except Exception as e:
+		print("e1:", e)
+		return jsonify({"success": 0, "message": "unable to get"})
+
+#update admin site
+@service_url.route("/update/admin/site", methods=['POST'])
+@account
+def update_admin_site():
+
+	try:
+		input_json = request.get_json(force=True)
+		if 'user_name' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'user_name is missing'})
+
+		get_profile = database.get_operator_demographics(input_json['user_name'], None)
+		if len(get_profile) != 0:
+
+			input_data=({"id":input_json['id'], "modified_at":datetime.now(),"site_address":input_json['site_address'], "site_name":input_json['site_name']})
+			create_site = database.update_adminsite(input_data)
+
+			return jsonify({"success": 1, "message": "updated successfully"})
+			
+		else:
+			return jsonify({"success": 0, "message": "profile does not exist for this user_name"})
+
+	except Exception as e:
+		print("e1:", e)
+		return jsonify({"success": 0, "message": "unable to update"})
+
+
+#create_ admin calibration protocol
+@service_url.route("/create/admin/protocol", methods=['POST'])
+@account
+def create_admin_protocol():
+	try:
+
+		input_json = request.get_json(force=True)
+		if 'user_name' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'user_name is missing'})
+
+		for i in input_json['calibration']:
+			i.update({"id":str(uuid.uuid4())})
+
+		input_data = {"id":str(uuid.uuid4()),"created_at":datetime.now(), "modified_at":datetime.now()}
+		input_data.update(input_json)
+		get_profile=database.get_operator_demographics(input_data['user_name'],None)
+
+		if len(get_profile) != 0:
+			create_data=database.create_adminprotocol(input_data)
+			return jsonify({"success":1,"message":"created successfully"})
+		else:
+			return jsonify({"success":0,"message":"profile not exist for this user_name"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to create"})
+
+
+#get_admin_ calibration protocol
+@service_url.route("/get/admin/protocol", methods=['GET'])
+@account
+def get_admin_protocol():
+
+	try:
+		user_name = request.args.get('user_name', None)
+		calibration_id = request.args.get('calibration_id', None)
+		calibration_type = request.args.get('calibration_type', 1) #1-all and 2 - specific
+		get_data = database.get_adminprotocol(calibration_type, user_name, calibration_id)
+		return jsonify({"success": 1, "message": get_data})
+
+	except Exception as e:
+		print("e1:", e)
+		return jsonify({"success": 0, "message": "unable to get"})
+
+#update_admin calibration protocol
+@service_url.route("/update/admin/protocol", methods=['POST'])
+@account
+def update_admin_protocol():
+
+	try:
+		input_json = request.get_json(force=True)
+		if 'user_name' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'user_name is missing'})
+
+		get_profile = database.get_operator_demographics(input_json['user_name'], None)
+		if len(get_profile) != 0:
+			input_json.update({"modified_at": datetime.now()})
+
+			if database.check_adminprotocol(input_json['user_name'], input_json['id']) == 1:
+				update_data = database.update_adminprotocol(input_json)
+				return jsonify({"success": 1, "message": "updated successfully"})
+			else:
+				return jsonify({"success": 1, "message": "id does not exist"})
+		else:
+			return jsonify({"success": 0, "message": "profile does not exist for this user_name"})
+
+	except Exception as e:
+		print("e1:", e)
+		return jsonify({"success": 0, "message": "unable to update"})
+
+
+#get_operator_profile list
+@service_url.route("/get/operator/list", methods=['GET'])
+@account
+def get_operator_list():
+	try:
+		get_calibration=database.get_operator_list()
+
+		return jsonify({"success":1,"message":get_calibration})
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to get"})
