@@ -325,7 +325,7 @@ def update_operator_profile():
 		input_json = request.get_json(force=True)
 		current_time = datetime.now()
 
-		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"user_name":(input_json['user_name']).lower(), "phone_number": input_json['phone_number'],"email": input_json['email'], "avatar": input_json['avatar'], "department": input_json['department'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"user_type":(input_json['user_type']).lower()}
+		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"user_name":(input_json['old_user_name']).lower(), "phone_number": input_json['phone_number'],"email": input_json['email'], "avatar": input_json['avatar'], "department": input_json['department'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"user_type":(input_json['user_type']).lower()}
 
 		update_data=database.update_operator_demographics(input_data)
 
@@ -336,6 +336,24 @@ def update_operator_profile():
 			update_sitedata=database.update_operator_sitedetails(input_data2)
 		except Exception as e:
 			print("ee:",e)
+			pass
+
+		try:
+			current_time = datetime.now()
+			if int(database.check_operator_demographics((input_json['old_user_name']).lower(),None)) ==0:
+				return jsonify({'success' : 0, 'message' : 'old user name not exist'})
+
+			input_data3={"id":input_json['id'], "modified_at":current_time, "new_user_name":(input_json['new_user_name']).lower(),"old_user_name":(input_json['old_user_name']).lower()}
+
+			update_data=database.update_operator_profileusername(input_data3)
+			if update_data==0:
+				return jsonify({"success":0,"message":"record not exist"})
+
+			update_name=database.update_operator_name(input_data3)
+			if update_name==0:
+				return jsonify({"success":0,"message":"record not exist"})
+
+		except Exception as e:
 			pass
 
 		return jsonify({"success":1,"message":"updated successfully"})
