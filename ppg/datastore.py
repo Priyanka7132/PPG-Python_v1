@@ -603,6 +603,32 @@ def get_patient_measurement(uhid):
 
 	return 'success'
 
+def get_patient_measurement_report(from_date, to_date, uhid):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_measurement'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	if uhid != None:
+		search_query = {"uhid":uhid, "is_active":True, "measured_date": {"$gte": from_date, "$lte": to_date}}
+	else:
+		search_query = {"is_active":True, "measured_date": {"$gte": from_date, "$lte": to_date}}
+
+	report_data = collection.find(search_query, {'_id': 0})
+	arr_data = []
+	for x in report_data:
+		arr_data.append(x)
+
+	return arr_data
+
+def get_measurement_patient_list(from_date, to_date):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_measurement'
+	db = client[dbname]
+	collection = db[collection_name]
+	list_data =  collection.distinct("uhid", {"measured_date": {"$gte": from_date, "$lte": to_date}})
+	return list_data
+
 def update_patient_measurement(input_data):
 	db_name = 'ppg'
 	collection_name = 'ppg_patient_measurement'

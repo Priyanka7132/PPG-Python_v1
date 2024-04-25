@@ -227,7 +227,7 @@ def get_patient_health_record():
 #get_patient_profile
 def get_patienthealth_record(uhid):
 	try:
-		uhid=request.args.get('uhid')
+		# uhid=request.args.get('uhid')
 		get_profile=database.get_patient_healthrecord(uhid)
 		return get_profile
 	except Exception as e:
@@ -1247,3 +1247,67 @@ def get_operator_list():
 	except Exception as e:
 		print("e5:",e)
 		return jsonify({"success":0,"message":"unable to get"})
+
+
+#get_patient measurement data report 
+@service_url.route("/get/patient/measurement/report", methods=['GET'])
+@account
+def get_patient_measurement_report():
+	try:
+		uhid=request.args.get('uhid',None)
+		from_date=request.args.get('from_date',None)
+		to_date=request.args.get('to_date',None)
+
+		if uhid != None and uhid != "null":
+			patient_data=patient_measurement_data(from_date,to_date,uhid)
+			final_data=[patient_data]
+		else:
+			patient_list=database.get_measurement_patient_list(from_date,to_date)
+			final_data=[]
+			for i in patient_list:
+				patient_data=patient_measurement_data(from_date,to_date,i)
+				final_data.append(patient_data)
+			
+		return jsonify({"success":1,"message":final_data})
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to get"})
+
+def patient_measurement_data(from_date,to_date,uhid):
+	try:
+		patient_data={}
+		get_measurement=database.get_patient_measurement_report(from_date,to_date,uhid)
+		patient_data['measurement']=get_measurement
+		try:
+			vital_data = database.get_patient_vitals(uhid)[0]
+			patient_data['vital_details'] = vital_data
+		except Exception as e:
+			patient_data['vital_details']={}
+
+		try:
+			health_record=get_patienthealth_record(uhid)
+			patient_data['health_record']=health_record[0]
+		except Exception as e:
+			print("e:",e)
+			patient_data['health_record']={}
+
+		try:
+			get_profile=database.get_patient_demographics(uhid,None,None)
+			site_details=database.get_patient_sitedetails(get_profile[0]['id'])
+			patient_data['operator_name']=site_details[0]['operator_name']
+			patient_data['device_details']=site_details[0]['device_details']
+			patient_data['device_address']=site_details[0]['device_address']
+			patient_data['device_brand']=site_details[0]['device_brand']
+			patient_data['site_name']=site_details[0]['site_name']
+		except Exception as e:
+			print("e:",e)
+			patient_data['operator_name'] = ""
+			patient_data['device_details'] = ""
+			patient_data['device_address'] = ""
+			patient_data['device_brand'] = ""
+			patient_data['site_name'] = ""
+
+		return patient_data
+	except Exception as e:
+		print("e5:",e)
+		return {}
