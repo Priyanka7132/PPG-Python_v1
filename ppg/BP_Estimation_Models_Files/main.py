@@ -15,13 +15,15 @@
 from ppg.BP_Estimation_Models_Files import loadModel as model
 from ppg.BP_Estimation_Models_Files import loadData as ip
 from ppg.BP_Estimation_Models_Files import config as cf
+from ppg.BP_Estimation_Models_Files import bpCorrection as bpc
 import sys
 import json
 import datetime
 import numpy as np
 import os
 
-def getJsonString(timeStamp,sysVer,diaVer,testId,meanSBP,meanDBP,medianSBP,medianDBP,errorCode,errorMsg):
+
+def getJsonString(timeStamp,sysVer,diaVer,testId,meanSBP,meanDBP,medianSBP,medianDBP,meanSBPc,meanDBPc,medianSBPc,medianDBPc,errorCode,errorMsg):
     jsonDict = {"TimeStamp":timeStamp,
                 "sbpModelVersion":sysVer,
                 "dbpModelVersion":diaVer,
@@ -30,12 +32,18 @@ def getJsonString(timeStamp,sysVer,diaVer,testId,meanSBP,meanDBP,medianSBP,media
                 "meanDBP":meanDBP,
                 "medianSBP":medianSBP,
                 "medianDBP":medianDBP,
+
+                "meanSBPc":meanSBPc,
+                "meanDBPc":meanDBPc,
+                "medianSBPc":medianSBPc,
+                "medianDBPc":medianDBPc,
+
                 "errorCode":errorCode,
                 "errorMsg":errorMsg}
     jsonStr = json.dumps(jsonDict,indent=4)
     return jsonStr
 
-def estimateBP(testId,fileName,inputFS,modelType):
+def estimateBP(testId,fileName,inputFS,modelType,refSBP,refDBP,heartRate,gender):
     # Initialization
     meanSBP = []
     meanDBP = []
@@ -106,9 +114,22 @@ def estimateBP(testId,fileName,inputFS,modelType):
     medianSBP = round(np.median(sbp))
     medianDBP = round(np.median(dbp))
 
+
+    # If either of rSPB rDBP PR or gender is empty, correctedBP = estimatedBP
+    if refSBP == 9998 or refDBP == 9998 or heartRate == 9998:
+        meanSBPc = meanSBP
+        meanDBPc = meanDBP
+        medianSBPc = medianSBP
+        medianDBPc = medianDBP
+    else:
+        meanSBPc,meanDBPc = bpc.correctBP(meanSBP,meanDBP,refSBP,refDBP,heartRate,gender)
+        medianSBPc,medianDBPc = bpc.correctBP(medianSBP,medianDBP,refSBP,refDBP,heartRate,gender)
+        
+
     # Creating Successful JSON String
     result = getJsonString(timeStamp,sysVer,diaVer,testId,
                                meanSBP,meanDBP,medianSBP,medianDBP,
+                               meanSBPc,meanDBPc,medianSBPc,medianDBPc,
                                errorCode,errorMsg)
     return result
         

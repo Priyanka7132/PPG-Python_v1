@@ -1,0 +1,191 @@
+<!-- 
+##############################################################################################################
+## Copyright (c) iMedrix - All Rights Reserved
+##
+## Program Name: BP Estimation Algorithm - Test Environment
+## Product Version Details: Version 1.0
+## Description:
+##
+## Error Codes:
+##
+## Notice: All information contained herein is, and remains the property of iMedrix
+##         The intellectual and technical concepts contained herein are proprietary to iMedrix
+##         are protected by copyright law. Dissemination of this information or reproduction of this material
+##         is strictly forbidden unless prior written permission is obtained from iMedrix Systems.
+##
+## Authors: Pramod K
+##          Niranjan R
+##         
+## Last Update: 
+###############################################################################################################
+ -->
+
+<!DOCTYPE html> 
+<html> 
+  <head> 
+    <style>
+      .panel {
+      text-align: center;
+      border: 3px solid skyblue;
+      width: 1000px;
+      height: 150px;
+      margin-left: 80px;
+      }
+      .center {
+      margin-left: auto;
+      margin-right: auto;
+      }
+      .button {
+        background-color: #4CAF50; /* Green */
+        border: none;
+        color: white;
+        padding: 10px;
+        text-align: center;
+        text-decoration: none;
+        display: inline-block;
+        font-size: 16px;
+        margin: 4px 2px;
+        cursor: pointer;
+      }
+      .button1 {
+        border-radius: 12px;
+      }
+    </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.js"> </script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datasource@0.1.0"> </script>
+
+  </head> 
+  <body style="background-color:#FFFFFF";>
+  <!-- HTML5 Input Form Elements -->
+
+  <div>
+    <!-- HEADER NAME -->
+    <h1 style="text-align:center">BP Estimation Algorithm - Test Environment</h1>
+    <hr style="width:100%", size="1", color=black>
+    <!--COMPANY LOGO POSITION -->
+   <!--  <img style="position:absolute;top: 0px; right:10px" src="http://192.168.1.154/imedrix_backend/CVD_Lib/imedrix_logo.png" width=175; height=75 > -->
+   <img style="position:absolute;top: 0px; right:10px" src="F:/PPG_Project/Work/gcp_Instance/deploymentActivity/src/imedrix_logo.png" width=175; height=75 >
+  </div>
+
+
+      <div class="panel" style =  "height: 150px; background: LightGray;">
+        <!-- OPEN SELECT FILE DIALOG BOX-->
+        <form id="bp" action="/" method="post" enctype="multipart/form-data">
+          <br/>
+          <p> Choose input file (CSV Format) and select 'Submit and Compute'. </p>
+
+          <input id="fileupload" type="file" name="fileupload" accept=".csv"/>
+          
+          <label for="sampFreq">Sampling Frequency:</label>
+          <input type="text" id="sampFreq" name="samplingF" placeholder="500" >
+          
+          <br/>
+          <label for="refSBP">Reference SBP:</label>
+          <input type="text" id="refSBP" name="referenceSBP" placeholder="120" >
+          
+          <label for="refDBP">Reference DBP:</label>
+          <input type="text" id="refDBP" name="referenceDBP" placeholder="80" >
+          
+          <br/>
+          <label for="hr">Heart Rate:</label>
+          <input type="text" id="hr" name="heartRate" placeholder="60" >
+          
+          <label for="sex">Gender:</label>
+          <input type="text" id="sex" name="gender" placeholder="M" >
+    
+          <label for="modelSelect">Select A Model:</label>
+          <select name="modelSelect" id="modelSelect">
+            <option value="B">Base Model</option>
+            <option value="F">Fine Tune</option>
+          </select>
+        </form>
+        <br/>
+        <!-- SUBMIT AND COMPUTE CVD -->
+        <button id="Submit" onclick="process()">Submit and Compute</button>
+        <br/>
+      </div>
+  <br/>
+      <div class="panel" style="height: 200px">
+        <!-- DISPLAY OF CVD TABLE -->
+        <h2> Estimated SBP and DBP </h2>
+        <br/>
+        <table class ="center" cellspacing="" rules="all" border="2">
+          <tr>
+            <th>Parameter</th>
+              <td> <label>Time Stamp</label></td>
+              <td> <label>Test ID</label></td>
+
+              <td> <label>SBP Mean</label></td>
+              <td> <label>DBP Mean</label></td> 
+              <td> <label>SBP Median</label></td> 
+              <td> <label>DBP Median</label></td>
+
+              <td> <label>Corrected Mean SBP</label></td>
+              <td> <label>Corrected Mean DBP</label></td> 
+              <td> <label>Corrected Median SBP</label></td> 
+              <td> <label>Corrected Median DBP</label></td>
+
+              <td> <label>Error Message</label></td>
+          </tr>
+          <tr>
+            <th>Value</th>
+              <td> <p id="p1"></p></td>
+              <td> <p id="p2"></p></td>
+              <td> <p id="p3"></p></td>
+              <td> <p id="p4"></p></td>
+              <td> <p id="p5"></p></td>
+              <td> <p id="p6"></p></td>
+              <td> <p id="p7"></p></td>
+              <td> <p id="p8"></p></td>
+              <td> <p id="p9"></p></td>
+              <td> <p id="p10"></p></td>
+              <td> <p id="p11"></p></td>
+          </tr>
+        </table>
+        <br/>
+      </div>
+      <p style="position: relative; bottom:0px; float: center;width:100%; text-align: center">Version: 0.1 &nbsp Copyright (c) iMedrix - All Rights Reserved</p>                                                                                                         
+
+  <!-- Ajax JavaScript for File Upload and calling the API -->
+  <script>
+
+    async function process() {
+    let formData = new FormData(); 
+    formData.append("ppgData", fileupload.files[0])
+    formData.append("samplingF",sampFreq.value)
+    formData.append("referenceSBP",refSBP.value)
+    formData.append("referenceDBP",refDBP.value)
+    formData.append("heartRate",hr.value)
+    formData.append("gender",sex.value)
+    formData.append("modelSelect",modelSelect.value);
+
+    console.log(document.getElementById("fileupload").value);
+    await fetch('http://127.0.0.1:5000/', {
+      method: "POST", 
+      body: formData,
+      timeout: 5000
+    }).then(response => response.json())
+            .then(data => {
+              console.log('Success:', data);
+              document.getElementById("p1").innerHTML = data.TimeStamp;
+              document.getElementById("p2").innerHTML = data.ID;
+              document.getElementById("p3").innerHTML = data.meanSBP;
+              document.getElementById("p4").innerHTML = data.meanDBP;
+              document.getElementById("p5").innerHTML = data.medianSBP;
+              document.getElementById("p6").innerHTML = data.medianDBP;
+              
+              document.getElementById("p7").innerHTML = data.meanSBPc;
+              document.getElementById("p8").innerHTML = data.meanDBPc;
+              document.getElementById("p9").innerHTML = data.medianSBPc;
+              document.getElementById("p10").innerHTML = data.medianDBPc;
+
+              document.getElementById("p11").innerHTML = data.errorMsg;
+            })
+            .catch((error) => {
+              console.error('Error:', error);
+            });
+    }
+  </script>
+
+  </body> 
+</html>

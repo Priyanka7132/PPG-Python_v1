@@ -679,7 +679,13 @@ def create_patient_measurement():
 		if check_profile == 1:
 			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
 
-			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'], "posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'], "is_active":True,"refbp":input_json['refbp']}
+			try:
+				if "corrected_bp" not in input_json:
+					input_json['corrected_bp']=None
+			except:
+				input_json['corrected_bp']=None
+
+			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'], "posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'], "is_active":True,"refbp":input_json['refbp'],"corrected_bp":input_json['corrected_bp']}
 
 			create_data=database.create_patient_measurement(current_data)
 
@@ -699,6 +705,7 @@ def get_patient_measurement():
 	try:
 		uhid=request.args.get('uhid',None)
 		get_calibration=getpatient_measurement(uhid)
+		get_calibration.sort(key=lambda x: x['created_at'], reverse=True)
 		return jsonify({"success":1,"message":get_calibration})
 	except Exception as e:
 		print("e5:",e)
@@ -736,7 +743,13 @@ def update_patient_measurement():
 
 			if check_data==1:
 
-				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'] , "bp_dia":input_json['bp_dia'] ,"bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'],"posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"refbp":input_json['refbp']}
+				try:
+					if "corrected_bp" not in input_json:
+						input_json['corrected_bp']=None
+				except:
+					input_json['corrected_bp']=None
+
+				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'] , "bp_dia":input_json['bp_dia'] ,"bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'],"posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"refbp":input_json['refbp'],"corrected_bp":input_json['corrected_bp']}
 
 				update_data=database.update_patient_measurement(input_data)
 
@@ -992,7 +1005,26 @@ def estimate_patient_bp():
 			modelselect= str(request.form.get("modelselect"))
 			testid, extension = os.path.splitext(file.filename)
 
-			result = onnx_model.estimateBP(testid, save_path, samplingf, modelselect)
+			# Read Reference SBP and DBP, Gender, HR
+			try:
+				referenceSBP = int(request.form.get("referenceSBP"))
+			except:
+				referenceSBP = 9998
+			try:
+				referenceDBP = int(request.form.get("referenceDBP"))
+			except:
+				referenceDBP = 9998
+			try:
+				heartRate = int(request.form.get("heartRate"))
+			except:
+				heartRate = 9998
+			try:
+				gender = request.form.get("gender")
+			except:
+				gender = 'N'
+
+
+			result = onnx_model.estimateBP(testid, save_path, samplingf, modelselect, referenceSBP, referenceDBP, heartRate, gender)
 			result = json.loads(result)
 			
 			return jsonify({"success":1,"message":result})
