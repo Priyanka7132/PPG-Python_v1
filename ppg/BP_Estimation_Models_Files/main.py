@@ -49,6 +49,10 @@ def estimateBP(testId,fileName,inputFS,modelType,refSBP,refDBP,heartRate,gender)
     meanDBP = []
     medianSBP = []
     medianDBP = []
+    meanSBPc = []
+    meanDBPc = []
+    medianSBPc = []
+    medianDBPc = []
     timeStamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     if modelType == 'B':
@@ -64,6 +68,7 @@ def estimateBP(testId,fileName,inputFS,modelType,refSBP,refDBP,heartRate,gender)
         diaVer = ''
         result = getJsonString(timeStamp, sysVer, diaVer, testId,
                                meanSBP, meanDBP, medianSBP, medianDBP,
+                               meanSBPc,meanDBPc,medianSBPc,medianDBPc,
                                errorCode, errorMsg)
         return result
 
@@ -80,20 +85,21 @@ def estimateBP(testId,fileName,inputFS,modelType,refSBP,refDBP,heartRate,gender)
     sbp = []
     dbp = []
 
-    # Input Arguments Validation
-    if len(sys.argv) != 4:
-        errorCode = 'EC010'
-        errorMsg = 'Insufficient Input Arguments'
-        result = getJsonString(timeStamp,sysVer,diaVer,testId,
-                                   meanSBP,meanDBP,medianSBP,medianDBP,
-                                   errorCode,errorMsg)
-        return result
+    # # Input Arguments Validation
+    # if len(sys.argv) != 4:
+    #     errorCode = 'EC010'
+    #     errorMsg = 'Insufficient Input Arguments'
+    #     result = getJsonString(timeStamp,sysVer,diaVer,testId,
+    #                                meanSBP,meanDBP,medianSBP,medianDBP,
+    #                                errorCode,errorMsg)
+    #     return result
 
     # Input Data Parsing
     status,ppgData,errorCode,errorMsg = ip.readData(fileName,inputFS,reqFS,dataDuration)
     if status == -1:
         result = getJsonString(timeStamp,sysVer,diaVer,testId,
                                    meanSBP,meanDBP,medianSBP,medianDBP,
+                                   meanSBPc,meanDBPc,medianSBPc,medianDBPc,
                                    errorCode,errorMsg)
         return result
 
