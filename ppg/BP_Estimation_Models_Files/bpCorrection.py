@@ -31,10 +31,10 @@ def correctBP(eSBP,eDBP,rSBP,rDBP,pr,g):
     dDBP = rDBP - eDBP;
     if (g == 'M'):
         cSBP = round((eSBP+(0.08)*pr) + (0.75*dSBP));
-        cDBP = round((eDBP+(0.08)*pr) + (0.75*dDBP));
+        cDBP = round((eDBP+(0.04)*pr) + (0.75*dDBP));
     elif (g == 'F'):
         cSBP = round((eSBP+(0.04)*pr) + (0.75*dSBP));
-        cDBP = round((eDBP+(0.04)*pr) + (0.75*dDBP));
+        cDBP = round((eDBP+(0.025)*pr) + (0.75*dDBP));
     else:
         cSBP = round((eSBP+(0.06)*pr) + (0.75*dSBP));
         cDBP = round((eDBP+(0.06)*pr) + (0.75*dDBP));

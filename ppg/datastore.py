@@ -617,6 +617,8 @@ def get_patient_measurement_report(from_date, to_date, uhid):
 	report_data = collection.find(search_query, {'_id': 0})
 	arr_data = []
 	for x in report_data:
+		x['estimatedpr']=x['heart_rate']
+		del(x['heart_rate'])
 		arr_data.append(x)
 
 	return arr_data
@@ -637,7 +639,19 @@ def update_patient_measurement(input_data):
 
 	search_query = {"uhid":input_data['uhid'],"id":input_data['id'] }
 
-	newValues = {"$set": {"modified_at":input_data['modified_at'],"measured_date":input_data['measured_date'],"bp":input_data['bp'],"bp_sys":input_data['bp_sys'],"bp_dia":input_data['bp_dia'],"bp_measured_date":input_data['bp_measured_date'],"ppg_file":input_data['ppg_file'],"posture":input_data['posture'],"activity":input_data['activity'],"heart_rate":input_data['heart_rate'],"temperature":input_data['temperature']}}
+	newValues = {"$set": {"modified_at":input_data['modified_at'],"measured_date":input_data['measured_date'],"bp":input_data['bp'],"bp_sys":input_data['bp_sys'],"bp_dia":input_data['bp_dia'],"bp_measured_date":input_data['bp_measured_date'],"ppg_file":input_data['ppg_file'],"posture":input_data['posture'],"activity":input_data['activity'],"heart_rate":input_data['heart_rate'],"temperature":input_data['temperature'],"gtbp":input_data['gtbp'],"estimated_bp":input_data['estimated_bp'],
+			"sqstatus": input_json['sqstatus'],
+			"refbpsys": input_data['refbpsys'],
+			"refbpdia": input_data['refbpdia'],
+			"refbppr": input_data['refbppr'],
+			"refgender": input_data['refgender'],
+			"refmodel": input_data['refmodel'],
+			"refmsamplingf": input_data['refmsamplingf'],
+			"estimatedres": input_data['estimatedres'],
+			"visitid": input_json['visitid'],
+			"calibration":input_json['calibration'],
+			"healthstatus":input_json['healthstatus'],
+			"rawledfile":input_data['rawledfile']}}
 
 	result = collection.update_one(search_query,newValues)
 
@@ -933,4 +947,55 @@ def get_operator_list():
 	for x in profile_data:
 		arr_data.append(x)
 
+	return arr_data
+
+def create_otafile(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_otafile'
+	db = client[db_name]
+	collection = db[collection_name]
+	create_record = collection.insert_one(input_data)
+	return 'success'
+
+def get_otafile(folder_name):
+	db_name = 'ppg'
+	collection_name = 'ppg_otafile'
+	db = client[db_name]
+	collection = db[collection_name]
+	arr_data = collection.find({"folder_name":folder_name},{'_id':0})
+	
+	final_data = []
+	for x in arr_data:
+		final_data.append(x)
+
+	return final_data
+
+
+def check_otafile(folder_name):
+	db_name = 'ppg'
+	collection_name = 'ppg_otafile'
+	db = client[db_name]
+	collection = db[collection_name]
+	arr_data = collection.find({"folder_name":folder_name},{'_id':0})
+	
+	status=False
+	for x in arr_data:
+		status=True
+
+	return status
+
+def get_latest_otafile():
+	db_name = 'ppg'
+	collection_name = 'ppg_otafile'
+	db = client[db_name]
+	collection = db[collection_name]
+	arr_data = list(collection.find().sort('created_at', -1).limit(1))
+	return arr_data
+
+def get_latest_otafile_list():
+	db_name = 'ppg'
+	collection_name = 'ppg_otafile'
+	db = client[db_name]
+	collection = db[collection_name]
+	arr_data = list(collection.find())
 	return arr_data

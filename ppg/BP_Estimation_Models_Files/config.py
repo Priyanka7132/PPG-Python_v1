@@ -12,8 +12,16 @@
 ##% Author: Pramod - DSP Team
 ##% Latest Update:
 
-systolicBaseModel = './ppg/BP_Estimation_Models_Files/systolicModel_R11-1_V0-1.onnx'
-diastolicBaseModel = './ppg/BP_Estimation_Models_Files/diastolicModel_R11-1_V0-1.onnx'
+# systolicBaseModel = './ppg/BP_Estimation_Models_Files/systolicModel_R11-1_V0-1.onnx'
+# diastolicBaseModel = './ppg/BP_Estimation_Models_Files/diastolicModel_R11-1_V0-1.onnx'
+
+# systolicBaseModel = './ppg/BP_Estimation_Models_Files/systolicModel_R12-6_V0-1.onnx'
+# diastolicBaseModel = './ppg/BP_Estimation_Models_Files/diastolicModel_R12-6_V0-1.onnx'
+
+systolicBaseModel = './ppg/BP_Estimation_Models_Files/systolicModel_R13_V0-1.onnx'
+diastolicBaseModel = './ppg/BP_Estimation_Models_Files/diastolicModel_R13_V0-1.onnx'
+
+
 # systolicFtModel = './ppg/BP_Estimation_Models_Files/systolicModel_FT_R11-1_V0-1.onnx'
 # diastolicFtModel = './ppg/BP_Estimation_Models_Files/diastolicModel_FT_R11-1_V0-1.onnx'
 

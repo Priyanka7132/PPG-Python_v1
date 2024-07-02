@@ -79,8 +79,11 @@ def estimateBP(testId,fileName,inputFS,modelType,refSBP,refDBP,heartRate,gender)
     sysName,ext = os.path.splitext(systolicModel)
     diaName,ext = os.path.splitext(diastolicModel)
     
-    sysVer = sysName[-4:]
-    diaVer = diaName[-4:]
+    # sysVer = sysName[-4:]
+    # diaVer = diaName[-4:]
+
+    sysVer = sysName
+    diaVer = diaName
 
     sbp = []
     dbp = []

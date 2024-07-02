@@ -685,7 +685,23 @@ def create_patient_measurement():
 			except:
 				input_json['corrected_bp']=None
 
-			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'], "posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'], "is_active":True,"refbp":input_json['refbp'],"corrected_bp":input_json['corrected_bp']}
+			if "rawledfile" not in input_json:
+				input_json['rawledfile']=''
+
+			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'], "posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'], "is_active":True,"refbp":input_json['refbp'],"corrected_bp":input_json['corrected_bp'],"gtbp":input_json['gtbp'],"estimated_bp":input_json['estimated_bp'],
+			"sqstatus": input_json['sqstatus'],
+			"refbpsys": input_json['refbpsys'],
+			"refbpdia": input_json['refbpdia'],
+			"refbppr": input_json['refbppr'],
+			"refgender": input_json['refgender'],
+			"refmodel": input_json['refmodel'],
+			"refmsamplingf": input_json['refmsamplingf'],
+			"estimatedres": input_json['estimatedres'],
+			"visitid": input_json['visitid'],
+			"calibration":input_json['calibration'],
+			"healthstatus":input_json['healthstatus'],
+			"rawledfile":input_json['rawledfile']
+			}
 
 			create_data=database.create_patient_measurement(current_data)
 
@@ -749,7 +765,23 @@ def update_patient_measurement():
 				except:
 					input_json['corrected_bp']=None
 
-				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'] , "bp_dia":input_json['bp_dia'] ,"bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'],"posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"refbp":input_json['refbp'],"corrected_bp":input_json['corrected_bp']}
+				if "rawledfile" not in input_json:
+					input_json['rawledfile']=''
+
+				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'] , "bp_dia":input_json['bp_dia'] ,"bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'],"posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"refbp":input_json['refbp'],"corrected_bp":input_json['corrected_bp'],"gtbp":input_json['gtbp'],"estimated_bp":input_json['estimated_bp'],
+			"sqstatus": input_json['sqstatus'],
+			"refbpsys": input_json['refbpsys'],
+			"refbpdia": input_json['refbpdia'],
+			"refbppr": input_json['refbppr'],
+			"refgender": input_json['refgender'],
+			"refmodel": input_json['refmodel'],
+			"refmsamplingf": input_json['refmsamplingf'],
+			"estimatedres": input_json['estimatedres'],
+			"visitid": input_json['visitid'],
+			"calibration":input_json['calibration'],
+			"healthstatus":input_json['healthstatus'],
+			"rawledfile":input_json['rawledfile']
+			}
 
 				update_data=database.update_patient_measurement(input_data)
 
@@ -1016,6 +1048,8 @@ def estimate_patient_bp():
 				referenceDBP = 9998
 			try:
 				heartRate = int(request.form.get("heartRate"))
+				if heartRate == 0:
+					heartRate = 9998
 			except:
 				heartRate = 9998
 			try:
@@ -1343,3 +1377,158 @@ def patient_measurement_data(from_date,to_date,uhid):
 	except Exception as e:
 		print("e5:",e)
 		return {}
+
+#upload ota files
+@service_url.route("/upload/otafiles", methods=['POST'])
+@account
+def upload_otafiles():
+	try:
+		if request.method == 'POST':
+
+			if 'file' not in request.files:
+				return jsonify({"success":0,"message":"no file part"})
+ 
+			file = request.files['file']
+			if file:	
+				if file.filename == '':
+					return jsonify({"success":0,"message":"no selected file"})
+
+				if not request.form.get('folder_name'):
+					return jsonify({"success":0,"message":"folder_name is missing"})
+
+				if not request.form.get('version'):
+					return jsonify({"success":0,"message":"version is missing"})
+
+				version = request.form.get('version')
+				folder_name = request.form.get('folder_name')
+				for i in request.files.getlist('file'):
+
+					# directory_name = 'F:/Office Work/Helyxon/Environment/PPG/' + folder_name + '/'
+					directory_name = '/var/www/html/ppg/otafiles/' + folder_name + '/'
+
+					if not os.path.isdir(directory_name):
+						create_dir = os.makedirs(directory_name, exist_ok=True)
+
+					save_path = directory_name + i.filename
+					file.save(save_path)
+
+				if database.check_otafile(folder_name) == False :
+					create_data = database.create_otafile({"id":str(uuid.uuid4()),"created_at":datetime.now(), "modified_at":datetime.now(), "folder_name":folder_name, "version":version, "is_active":True})
+			else:
+				return jsonify({"success":0,"message":"no selected file"})
+
+			return jsonify({"success":1,"message":"uploaded sucessfully"})
+
+	except Exception as e:
+		print("ee:",e)
+		return jsonify({"success":0,"message":"unable to upload"})
+
+
+
+#upload ota files
+@service_url.route("/upload/otafiles/new", methods=['POST'])
+@account
+def upload_otafiles_new():
+	try:
+		if request.method == 'POST':
+
+			# if 'file' not in request.files:
+			# 	return jsonify({"success":0,"message":"no file part"})
+
+			file = request.files['file']
+
+			file = request.files.getlist('file')
+
+			if file:	
+				if file.filename == '':
+					return jsonify({"success":0,"message":"no selected file"})
+
+				if not request.form.get('folder_name'):
+					return jsonify({"success":0,"message":"folder_name is missing"})
+
+				if not request.form.get('version'):
+					return jsonify({"success":0,"message":"version is missing"})
+
+				version = request.form.get('version')
+				folder_name = request.form.get('folder_name')
+				for i in request.files.getlist('file'):
+
+					# directory_name = 'F:/Office Work/Helyxon/Environment/PPG/' + folder_name + '/'
+					directory_name = '/var/www/html/ppg/otafiles/' + folder_name + '/'
+
+					if not os.path.isdir(directory_name):
+						create_dir = os.makedirs(directory_name, exist_ok=True)
+
+					save_path = directory_name + i.filename
+					file.save(save_path)
+
+				if database.check_otafile(folder_name) == False :
+					create_data = database.create_otafile({"id":str(uuid.uuid4()),"created_at":datetime.now(), "modified_at":datetime.now(), "folder_name":folder_name, "version":version, "is_active":True})
+			else:
+				return jsonify({"success":0,"message":"no selected file"})
+
+			return jsonify({"success":1,"message":"uploaded sucessfully"})
+
+	except Exception as e:
+		print("ee:",e)
+		return jsonify({"success":0,"message":"unable to upload"})
+
+
+
+#get ota files
+@service_url.route("/get/otafiles", methods=['GET'])
+@account
+def get_otafiles():
+	try:
+		file_type=int(request.args.get('file_type',1))
+		folder_name=request.args.get('folder_name',None)
+
+		if file_type == 0: #get specified filed
+
+			try:
+				# file_path = 'F:/Office Work/Helyxon/Environment/PPG/' + folder_name 
+				file_path = '/var/www/html/ppg/otafiles/' + folder_name
+				cloud_url = '/ppg/otafiles/' + folder_name
+				file_path_list = os.listdir(file_path)
+			except:
+				return jsonify({"success": 0, "message": "enter valid folder_name "})
+
+			get_data = database.get_otafile(folder_name)
+			final_data=[]
+			for i in file_path_list:
+				final_data.append(cloud_url+'/'+i)
+
+		else: #get latest files only
+			get_data = database.get_latest_otafile()
+			del(get_data[0]['_id'])
+			# file_path = 'F:/Office Work/Helyxon/Environment/PPG/' + folder_name 
+			file_path = '/var/www/html/ppg/otafiles/' + get_data[0]['folder_name']
+			cloud_url = '/ppg/otafiles/' + get_data[0]['folder_name']
+			file_path_list = os.listdir(file_path)
+			
+			final_data=[]
+			for i in file_path_list:
+				final_data.append(cloud_url+'/'+i)
+		
+		final_json={"ota_data":get_data,"file_path":final_data}
+		return jsonify({"success": 1, "message": final_json})
+
+	except Exception as e:
+		print("ee:", e)
+		return jsonify({"success": 0, "message": "unable to get file"})
+
+#get ota files list
+@service_url.route("/get/otafiles/list", methods=['GET'])
+@account
+def get_otafiles_list():
+	try:
+		get_data = database.get_latest_otafile_list()
+		final_data=[]
+		for i in get_data:
+			del(i['_id'])
+
+		return jsonify({"success": 1, "message": get_data})
+
+	except Exception as e:
+		print("ee:", e)
+		return jsonify({"success": 0, "message": "unable to get file"})
