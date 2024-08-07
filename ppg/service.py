@@ -1,4 +1,4 @@
-from flask import Flask,request,jsonify,send_file
+from flask import Flask,request,jsonify,send_file,Response
 from flask import Blueprint
 from ppg import datastore as database
 import uuid
@@ -11,6 +11,7 @@ from functools import wraps
 import json
 from ppg.BP_Estimation_Models_Files import main as onnx_model
 import os
+import subprocess
 
 service_url = Blueprint('service_url', __name__)
 
@@ -688,6 +689,21 @@ def create_patient_measurement():
 			if "rawledfile" not in input_json:
 				input_json['rawledfile']=''
 
+			if "clibbpsys" not in input_json:
+				input_json['clibbpsys']="",
+				
+			if "clibbpdia" not in input_json:
+				input_json['clibbpdia']=""
+
+			if "clib_jsonfile" not in input_json:
+				input_json['clib_jsonfile']=""
+
+			if "clib_ppgfile" not in input_json:
+				input_json['clib_ppgfile']=""
+
+			if "devicedetails" not in input_json:
+				input_json['devicedetails']=""
+
 			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'], "posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'], "is_active":True,"refbp":input_json['refbp'],"corrected_bp":input_json['corrected_bp'],"gtbp":input_json['gtbp'],"estimated_bp":input_json['estimated_bp'],
 			"sqstatus": input_json['sqstatus'],
 			"refbpsys": input_json['refbpsys'],
@@ -700,6 +716,11 @@ def create_patient_measurement():
 			"visitid": input_json['visitid'],
 			"calibration":input_json['calibration'],
 			"healthstatus":input_json['healthstatus'],
+			"clibbpsys":input_json['clibbpsys'],
+			"clibbpdia":input_json['clibbpdia'],
+			"clib_jsonfile":input_json['clib_jsonfile'],
+			"clib_ppgfile":input_json['clib_ppgfile'],
+			"devicedetails":input_json['devicedetails'],
 			"rawledfile":input_json['rawledfile']
 			}
 
@@ -768,6 +789,21 @@ def update_patient_measurement():
 				if "rawledfile" not in input_json:
 					input_json['rawledfile']=''
 
+				if "clibbpsys" not in input_json:
+					input_json['clibbpsys']="",
+				
+				if "clibbpdia" not in input_json:
+					input_json['clibbpdia']=""
+
+				if "clib_jsonfile" not in input_json:
+					input_json['clib_jsonfile']=""
+
+				if "clib_ppgfile" not in input_json:
+					input_json['clib_ppgfile']=""
+
+				if "devicedetails" not in input_json:
+					input_json['devicedetails']=""
+
 				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'] , "bp_dia":input_json['bp_dia'] ,"bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'],"posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"refbp":input_json['refbp'],"corrected_bp":input_json['corrected_bp'],"gtbp":input_json['gtbp'],"estimated_bp":input_json['estimated_bp'],
 			"sqstatus": input_json['sqstatus'],
 			"refbpsys": input_json['refbpsys'],
@@ -780,6 +816,11 @@ def update_patient_measurement():
 			"visitid": input_json['visitid'],
 			"calibration":input_json['calibration'],
 			"healthstatus":input_json['healthstatus'],
+			"clibbpsys":input_json['clibbpsys'],
+			"clibbpdia":input_json['clibbpdia'],
+			"clib_jsonfile":input_json['clib_jsonfile'],
+			"clib_ppgfile":input_json['clib_ppgfile'],
+			"devicedetails":input_json['devicedetails'],
 			"rawledfile":input_json['rawledfile']
 			}
 
@@ -1532,3 +1573,52 @@ def get_otafiles_list():
 	except Exception as e:
 		print("ee:", e)
 		return jsonify({"success": 0, "message": "unable to get file"})
+
+#create_patient_  bp using c-library models
+@service_url.route("/estimate/patient/clib/bp", methods=['POST'])
+@account
+def estimate_patient_clib_bp():
+	try:
+		if request.method == 'POST':
+
+			if 'file' not in request.files:
+				return jsonify({"success":0,"message":"no file part"})
+
+			file = request.files['file']
+
+			if file.filename == '':
+				return jsonify({"success":1,"message":"no selected file"})
+			
+			if file:
+				# save_path = 'F:/Office Work/Helyxon/Environment/PPG/C-Library/exec/pre_denoise/' + file.filename
+				save_path = '/var/www/html/ppg/exec/pre_denoise/' + file.filename
+				print("save_path:",save_path)
+				file.save(save_path)
+
+			record_name= request.form.get("record_name",None)
+			sampling_frequency= request.form.get("sampling_frequency",None)
+			analysis_flag= request.form.get("analysis_flag",None)
+			data_duration= request.form.get("data_duration",None)
+			de_noise_flag= request.form.get("de_noise_flag",None)
+
+			# Set the LD_LIBRARY_PATH environment variable
+			set_library = os.environ['LD_LIBRARY_PATH'] = '/home/PPG-Python/ppg/C-Library/exec/'
+
+			command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag)]
+
+			result = subprocess.run(command, capture_output=True, text=True)
+
+			denoise_json_file = '/var/www/html/ppg/exec/post_denoise/'+record_name+'_RecSession.json'
+			denoise_json= '/ppg/exec/post_denoise/'+record_name+'_RecSession.json'
+			denoise_csv= '/ppg/exec/post_denoise/'+record_name+'_DenoiseData.csv'
+			
+			with open(denoise_json_file, 'r') as denoise_file:
+				data = json.load(denoise_file)
+				
+			denoise_data = {"csv_file":denoise_csv,"json_file":denoise_json,"json_data":data}
+
+			return jsonify({"success":1,"message":denoise_data})
+
+	except Exception as e:
+		print("ee:",e)
+		return jsonify({"success":0,"message":"unable to estimate"})
