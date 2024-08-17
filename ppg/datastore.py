@@ -1,6 +1,7 @@
 from pymongo import MongoClient
 #config for the Mongodb
 client = MongoClient("mongodb://localhost:27017/")
+# client = MongoClient("mongodb://64.227.138.214:27017/")
 
 def create_patient_demographics(input_data):
 	db_name = 'ppg'
@@ -999,3 +1000,52 @@ def get_latest_otafile_list():
 	collection = db[collection_name]
 	arr_data = list(collection.find())
 	return arr_data
+
+
+def get_patient_measurement_dump():
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_measurement'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	profile_data = collection.find({"clibbpdia": {"$exists": False},"clibbpsys": {"$exists": False}})
+
+	arr_data = []
+	for x in profile_data:
+		arr_data.append(x)
+
+	return arr_data
+
+def get_patient_demographics_dump(profile_id):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_demographics'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	result = collection.find({"id":profile_id, "is_active":True},{'_id':0})
+	final_result=[]
+	for i in result:
+		final_result.append(i)
+
+	return final_result
+
+
+def update_patient_measurement_dump(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_patient_measurement'
+	db = client[db_name]
+	collection = db[collection_name]
+
+	search_query = {"patient_profile_id":input_data['patient_profile_id'] }
+
+	newValues = {"$set": {"clibbpsys": input_json['clibbpsys'],"clibbpdia": input_json['clibbpdia'],"denoise_json":input_json['denoise_json'],"denoise_csv":input_json['denoise_csv']}}
+
+	result = collection.update_one(search_query,newValues)
+
+	if result.matched_count > 0:
+		status = 1  #document updated
+	else:
+		status = 0  #no matching document found
+
+	return status
+

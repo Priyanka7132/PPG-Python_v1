@@ -3,6 +3,7 @@ from flask import Blueprint
 from ppg import datastore as database
 import uuid
 from datetime import datetime,timedelta
+import time
 import hashlib
 import base64
 import secrets
@@ -12,6 +13,7 @@ import json
 from ppg.BP_Estimation_Models_Files import main as onnx_model
 import os
 import subprocess
+import shutil
 
 service_url = Blueprint('service_url', __name__)
 
@@ -1606,6 +1608,8 @@ def estimate_patient_clib_bp():
 
 			command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag)]
 
+			print("command:",command)
+
 			result = subprocess.run(command, capture_output=True, text=True)
 
 			denoise_json_file = '/var/www/html/ppg/exec/post_denoise/'+record_name+'_RecSession.json'
@@ -1618,6 +1622,79 @@ def estimate_patient_clib_bp():
 			denoise_data = {"csv_file":denoise_csv,"json_file":denoise_json,"json_data":data}
 
 			return jsonify({"success":1,"message":denoise_data})
+
+	except Exception as e:
+		print("ee:",e)
+		return jsonify({"success":0,"message":"unable to estimate"})
+
+
+#create_patient_  bp using c-library models
+@service_url.route("/estimate/patient/clib/bp/dump/", methods=['POST'])
+@account
+def estimate_patient_clib_bp_dump():
+	try:
+		if request.method == 'POST':
+
+			get_dump_data = database.get_patient_measurement_dump()
+			success_count=0
+			fail_count=0
+
+			for i in get_dump_data:
+
+				source_path = '/home/PPG-Python/ppg_files/csv/'+str(i['ppg_file'])#+'.csv'
+				destination_folder = '/var/www/html/ppg/exec/pre_denoise/'
+				destination_path = os.path.join(destination_folder, os.path.basename(source_path) + '.csv')
+				# Check if the source file exists before attempting to copy
+				if os.path.exists(source_path):
+				    # Copy the file
+				    shutil.copy(source_path, destination_path)
+				    print("Source file copied")
+				else:
+					print("Source file does not exist")
+
+				get_demo_data = database.get_patient_demographics_dump(i['patient_profile_id'])
+				record_name= get_demo_data[0]['first_name'].replace(" ", "")+"_"+"CLib_DenoiseData"+"_"+str(int(time.time()))#+".csv"
+
+				# record_name= "test_record_ppgclib"
+				print("record_name:",record_name)
+				sampling_frequency=100
+				analysis_flag= 2
+				data_duration= 20
+				de_noise_flag= 0
+
+				# Set the LD_LIBRARY_PATH environment variable
+				set_library = os.environ['LD_LIBRARY_PATH'] = '/home/PPG-Python/ppg/C-Library/exec/'	
+				command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2S', '/var/www/html/ppg/exec/pre_denoise/'+str(i['ppg_file']), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag)]
+
+				result = subprocess.run(command, capture_output=True, text=True)
+
+				print("result.stdout:", result.stdout)
+				print("result.stderr:", result.stderr)
+
+				denoise_json_file = '/var/www/html/ppg/exec/post_denoise/'+record_name+'_RecSession.json'
+				denoise_json= '/ppg/exec/post_denoise/'+record_name+'_RecSession.json'
+				denoise_csv= '/ppg/exec/post_denoise/'+record_name+'_DenoiseData.csv'
+				try:
+
+					with open(denoise_json_file, 'r') as denoise_file:
+						data = json.load(denoise_file)
+
+					denoise_data = {"csv_file":denoise_csv,"json_file":denoise_json,"json_data":data}
+					input_data = {"patient_profile_id":i['patient_profile_id'],"clibbpsys":data['eSBP'], "clibbpdia":data['eDBP'],"clib_jsonfile":str(denoise_json),"clib_ppgfile":str(denoise_csv)}
+
+					update_dump = database.update_patient_measurement_dump(input_data)
+					success_count+=1
+
+				except Exception as e:
+					fail_count+=1
+					print("ee exp:",e)
+
+				# break
+
+			print("success_count:",success_count)
+			print("fail_count:",fail_count)
+
+			return jsonify({"success":1,"message":"successfully loaded"})
 
 	except Exception as e:
 		print("ee:",e)
