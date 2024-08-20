@@ -1036,9 +1036,9 @@ def update_patient_measurement_dump(input_data):
 	db = client[db_name]
 	collection = db[collection_name]
 
-	search_query = {"patient_profile_id":input_data['patient_profile_id'] }
+	search_query = {"patient_profile_id":input_data['patient_profile_id'],"id":input_data['id'] }
 
-	newValues = {"$set": {"clibbpsys": input_json['clibbpsys'],"clibbpdia": input_json['clibbpdia'],"denoise_json":input_json['denoise_json'],"denoise_csv":input_json['denoise_csv']}}
+	newValues = {"$set": {"clibbpsys": input_data['clibbpsys'],"clibbpdia": input_data['clibbpdia'],"clib_jsonfile":input_data['clib_jsonfile'],"clib_ppgfile":input_data['clib_ppgfile']}}
 
 	result = collection.update_one(search_query,newValues)
 
