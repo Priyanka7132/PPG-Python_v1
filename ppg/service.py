@@ -1377,7 +1377,9 @@ def get_patient_measurement_report():
 			for i in patient_list:
 				patient_data=patient_measurement_data(from_date,to_date,i)
 				final_data.append(patient_data)
-			
+
+		# final_data.sort(key=lambda x: x['measurement'][0]['created_at'], reverse=True)
+		final_data=sorted(final_data,key=lambda i:(i['measurement'][0]['created_at']),reverse=True)
 		return jsonify({"success":1,"message":final_data})
 	except Exception as e:
 		print("e5:",e)
