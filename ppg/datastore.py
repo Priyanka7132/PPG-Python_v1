@@ -652,6 +652,7 @@ def update_patient_measurement(input_data):
 			"visitid": input_json['visitid'],
 			"calibration":input_json['calibration'],
 			"healthstatus":input_json['healthstatus'],
+			"stitchflag":input_json['stitchflag'],
 			"rawledfile":input_data['rawledfile']}}
 
 	result = collection.update_one(search_query,newValues)

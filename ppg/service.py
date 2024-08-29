@@ -707,6 +707,9 @@ def create_patient_measurement():
 			if "devicedetails" not in input_json:
 				input_json['devicedetails']=""
 
+			if "stitchflag" not in input_json:
+				input_json['stitchflag']=""
+
 			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'], "posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'], "is_active":True,"refbp":input_json['refbp'],"corrected_bp":input_json['corrected_bp'],"gtbp":input_json['gtbp'],"estimated_bp":input_json['estimated_bp'],
 			"sqstatus": input_json['sqstatus'],
 			"refbpsys": input_json['refbpsys'],
@@ -724,6 +727,7 @@ def create_patient_measurement():
 			"clib_jsonfile":input_json['clib_jsonfile'],
 			"clib_ppgfile":input_json['clib_ppgfile'],
 			"devicedetails":input_json['devicedetails'],
+			"stitchflag":input_json['stitchflag'],
 			"rawledfile":input_json['rawledfile']
 			}
 
@@ -824,6 +828,7 @@ def update_patient_measurement():
 			"clib_jsonfile":input_json['clib_jsonfile'],
 			"clib_ppgfile":input_json['clib_ppgfile'],
 			"devicedetails":input_json['devicedetails'],
+			"stitchflag":input_json['stitchflag'],
 			"rawledfile":input_json['rawledfile']
 			}
 
