@@ -1610,11 +1610,12 @@ def estimate_patient_clib_bp():
 			analysis_flag= request.form.get("analysis_flag",None)
 			data_duration= request.form.get("data_duration",None)
 			de_noise_flag= int(request.form.get("de_noise_flag",0))
+			stitch_flag= int(request.form.get("stitch_flag",0))
 
 			# Set the LD_LIBRARY_PATH environment variable
 			set_library = os.environ['LD_LIBRARY_PATH'] = '/home/PPG-Python/ppg/C-Library/exec/'
 
-			command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag)]
+			command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.2S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag)]
 
 			print("command:",command)
 
@@ -1679,10 +1680,11 @@ def estimate_patient_clib_bp_dump():
 				analysis_flag= '2.0'
 				data_duration= '20.0'
 				de_noise_flag= '0.0'
+				stitch_flag= '0.0'
 
 				# Set the LD_LIBRARY_PATH environment variable
 				set_library = os.environ['LD_LIBRARY_PATH'] = '/home/PPG-Python/ppg/C-Library/exec/'	
-				command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2S', '/var/www/html/ppg/exec/pre_denoise/'+str(i['ppg_file'])+'.csv', '/var/www/html/ppg/exec/post_denoise/', str(record_name), sampling_frequency, analysis_flag, data_duration, de_noise_flag]
+				command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.2S', '/var/www/html/ppg/exec/pre_denoise/'+str(i['ppg_file'])+'.csv', '/var/www/html/ppg/exec/post_denoise/', str(record_name), sampling_frequency, analysis_flag, data_duration, de_noise_flag,stitch_flag]
 
 				result = subprocess.run(command, capture_output=True, text=True)
 
