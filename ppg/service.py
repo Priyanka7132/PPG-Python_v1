@@ -1106,8 +1106,12 @@ def estimate_patient_bp():
 			except:
 				gender = 'N'
 
+			try:
+				sqiInfo = int(request.form.get("sqiInfo"))
+			except:
+				sqiInfo = 0
 
-			result = onnx_model.estimateBP(testid, save_path, samplingf, modelselect, referenceSBP, referenceDBP, heartRate, gender)
+			result = onnx_model.estimateBP(testid, save_path, samplingf, modelselect, referenceSBP, referenceDBP, heartRate, gender, sqiInfo)
 			result = json.loads(result)
 			
 			return jsonify({"success":1,"message":result})

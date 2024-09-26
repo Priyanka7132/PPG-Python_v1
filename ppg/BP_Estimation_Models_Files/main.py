@@ -43,7 +43,7 @@ def getJsonString(timeStamp,sysVer,diaVer,testId,meanSBP,meanDBP,medianSBP,media
     jsonStr = json.dumps(jsonDict,indent=4)
     return jsonStr
 
-def estimateBP(testId,fileName,inputFS,modelType,refSBP,refDBP,heartRate,gender):
+def estimateBP(testId,fileName,inputFS,modelType,refSBP,refDBP,heartRate,gender,sqiInfo):
     # Initialization
     meanSBP = []
     meanDBP = []
@@ -54,6 +54,22 @@ def estimateBP(testId,fileName,inputFS,modelType,refSBP,refDBP,heartRate,gender)
     medianSBPc = []
     medianDBPc = []
     timeStamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    # Checking SQI and Pulse Rate to decide whether to estimate SBP and DBP or not.
+    if (sqiInfo == 2 or sqiInfo == 0) and (heartRate<=50 or heartRate>=150):
+
+        print("here1")
+        errorCode = 'EC010'
+        errorMsg = 'Unable to estimate SBP and DBP.'
+        sysVer = ''
+        diaVer = ''
+        result = getJsonString(timeStamp, sysVer, diaVer, testId,
+                               meanSBP, meanDBP, medianSBP, medianDBP,
+                               meanSBPc, meanDBPc, medianSBPc, medianDBPc,
+                               errorCode, errorMsg)
+
+        print("result new:",result)
+        return result
 
     if modelType == 'B':
         systolicModel = cf.systolicBaseModel
