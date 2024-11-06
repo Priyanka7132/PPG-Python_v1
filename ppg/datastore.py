@@ -11,7 +11,7 @@ def create_patient_demographics(input_data):
 	create_record = collection.insert_one(input_data)
 	return 'success'
 
-def get_patient_demographics(uhid,phone_number,mr_number):
+def get_patient_demographics(uhid,phone_number,mr_number,user_name):
 	dbname = 'ppg'
 	collection_name = 'ppg_patient_demographics'
 	db = client[dbname]
@@ -23,6 +23,8 @@ def get_patient_demographics(uhid,phone_number,mr_number):
 		search_query = {"mr_number":mr_number, "is_active":True}
 	elif phone_number != None and phone_number != 'null':
 		search_query = {"phone_number":phone_number, "is_active":True}
+	elif user_name != None and user_name != 'null':
+		search_query = {"user_name":user_name, "is_active":True}
 	
 	report_data = collection.find(search_query,{'_id':0})
 	arr_data = []

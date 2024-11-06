@@ -15,6 +15,7 @@ import os
 import subprocess
 import shutil
 import pandas as pd
+from urllib.parse import unquote
 
 service_url = Blueprint('service_url', __name__)
 
@@ -125,7 +126,10 @@ def get_patient_profile():
 		uhid=request.args.get('uhid',None)
 		phone_number=request.args.get('phone_number',None)
 		mr_number=request.args.get('mr_number',None)
-		get_profile=database.get_patient_demographics(uhid,phone_number,mr_number)
+		user_name=request.args.get('user_name',None)
+		if user_name != None:
+			user_name=unquote(user_name)
+		get_profile=database.get_patient_demographics(uhid,phone_number,mr_number,user_name)
 		uhid=get_profile[0]['uhid']
 
 		try:
@@ -171,6 +175,65 @@ def get_patient_profile():
 	except Exception as e:
 		print("e2:",e)
 		return jsonify({"success":0,"message":"unable to get"})
+
+
+#get_patient_profile by name search
+@service_url.route("/get/patient/namesearch", methods=['GET'])
+@account
+def get_patient_name_search():
+	try:
+		uhid=request.args.get('uhid',None)
+		user_name=request.args.get('user_name',None)
+		phone_number=request.args.get('phone_number',None)
+		mr_number=request.args.get('mr_number',None)
+		get_profile=database.get_patient_demographics(uhid,phone_number,mr_number,user_name)
+
+		for i in get_profile:
+			uhid=i['uhid']
+
+			try:
+				health_data=get_patienthealth_record(uhid)
+				i['health_status']=health_data[0]['health_status']
+			except Exception as e:
+				print("e:",e)
+				i['health_status']=""
+				pass
+
+			try:
+				vital_data = database.get_patient_vitals(uhid)[0]
+				i['vital_details'] = vital_data
+			except Exception as e:
+				i['vital_details']={}
+
+			try:
+				health_record=get_patienthealth_record(uhid)
+				i['health_record']=health_record[0]
+			except Exception as e:
+				i['health_record']={}
+
+			try:
+				site_details=database.get_patient_sitedetails(i['id'])
+				i['operator_name']=site_details[0]['operator_name']
+				i['device_details']=site_details[0]['device_details']
+				i['device_address']=site_details[0]['device_address']
+				i['device_brand']=site_details[0]['device_brand']
+				i['site_name']=site_details[0]['site_name']
+			except Exception as e:
+				print("e:",e)
+				pass
+
+			try:
+				i['calibration_overall_status']=getpatient_calibration(uhid)[0]['calibration_overall_status']
+			except Exception as e:
+				print("e:",e)
+				i['calibration_overall_status']=False
+				pass
+				
+		return jsonify({"success":1,"message":get_profile})
+	except Exception as e:
+		print("e2:",e)
+		return jsonify({"success":0,"message":"unable to get"})
+
 
 #update_patient_profile
 @service_url.route("/update/patient/profile", methods=['POST'])
@@ -501,7 +564,7 @@ def create_patient_calibration():
 		check_profile=database.check_patient_demographics(input_json['uhid'],None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
 
 			if database.check_patient_calibration(input_json['uhid'])==1:
 				print("here1")
@@ -545,7 +608,7 @@ def update_patient_calibration():
 		check_profile=database.check_patient_demographics(input_json['uhid'],None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
 
 			check_data=database.check_patient_calibration_record(input_json)
 
@@ -613,7 +676,7 @@ def create_patient_vitals():
 		check_profile=database.check_patient_demographics(input_json['uhid'],None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
 
 			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"weight":input_json['weight'],"height":input_json['height'],"is_active":True}
 
@@ -644,7 +707,7 @@ def update_patient_vitals():
 		check_profile=database.check_patient_demographics(input_json['uhid'],None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
 
 			check_data=database.check_patient_vitals(input_json['uhid'])
 
@@ -681,7 +744,7 @@ def create_patient_measurement():
 		check_profile=database.check_patient_demographics(input_json['uhid'],None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
 
 			try:
 				if "corrected_bp" not in input_json:
@@ -781,7 +844,7 @@ def update_patient_measurement():
 		check_profile=database.check_patient_demographics(input_json['uhid'],None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
 
 			check_data=database.check_patient_measurement(input_json['uhid'])
 
@@ -863,7 +926,7 @@ def create_patient_profile_measurement():
 		check_profile=database.check_patient_demographics(input_json['uhid'],None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
 
 			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'], "posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'], "is_active":True}
 
@@ -916,7 +979,7 @@ def update_patient_profile_measurement():
 		check_profile=database.check_patient_demographics(input_json['uhid'],None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
 
 			check_data=database.check_patient_profile_measurement(input_json['uhid'])
 
@@ -1413,7 +1476,7 @@ def patient_measurement_data(from_date,to_date,uhid):
 			patient_data['health_record']={}
 
 		try:
-			get_profile=database.get_patient_demographics(uhid,None,None)
+			get_profile=database.get_patient_demographics(uhid,None,None,None)
 			site_details=database.get_patient_sitedetails(get_profile[0]['id'])
 			patient_data['operator_name']=site_details[0]['operator_name']
 			patient_data['device_details']=site_details[0]['device_details']
