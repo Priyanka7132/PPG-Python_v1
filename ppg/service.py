@@ -69,13 +69,24 @@ def create_patient_profile():
 			else:
 				new_mr = (input_json['mr_number'])
 
+			if 'address' not in input_json:
+				input_json['address']=""
 
-			input_data={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "uhid": input_json['uhid'],"gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age":input_json['age'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"mr_number":new_mr,"is_active":True}
+			if 'ethnicity' not in input_json:
+				input_json['ethnicity']=""
+
+			if 'country_code' not in input_json:
+				input_json['country_code']=""
+
+			input_data={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "uhid": input_json['uhid'],"gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age":input_json['age'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"mr_number":new_mr,"is_active":True,"address":input_json['address'],"ethnicity":input_json['ethnicity'],"country_code":input_json['country_code']}
 
 
 			create_data=database.create_patient_demographics(input_data)
 
-			input_data2={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time,"patient_profile_id":input_data['id'], "uhid":input_json['uhid'], "health_status":input_json['health_status'],'medical_history':input_json['medical_history'],"consent_obtained":input_json['consent_obtained'],"calibration_needed":input_json['calibration_needed'],'calibration_protocol':input_json['calibration_protocol'],"is_active":True}
+			if 'chief_complaint' not in input_json:
+				input_json['chief_complaint']=""
+
+			input_data2={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time,"patient_profile_id":input_data['id'], "uhid":input_json['uhid'], "health_status":input_json['health_status'],'medical_history':input_json['medical_history'],"consent_obtained":input_json['consent_obtained'],"calibration_needed":input_json['calibration_needed'],'calibration_protocol':input_json['calibration_protocol'],"chief_complaint":input_json['chief_complaint'],"is_active":True}
 			create_health_data=database.create_patient_healthrecord(input_data2)
 
 
@@ -243,7 +254,16 @@ def update_patient_profile():
 		input_json = request.get_json(force=True)
 		current_time = datetime.now()
 
-		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'], "phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"age":input_json['age'],"mr_number":input_json['mr_number']}
+		if 'address' not in input_json:
+			input_json['address']=""
+
+		if 'ethnicity' not in input_json:
+			input_json['ethnicity']=""
+
+		if 'country_code' not in input_json:
+			input_json['country_code']=""
+
+		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'], "phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"age":input_json['age'],"mr_number":input_json['mr_number'],"address":input_json['address'],"ethnicity":input_json['ethnicity'],"country_code":input_json['country_code']}
 		update_data=database.update_patient_demographics(input_data)
 
 		if update_data==0:
@@ -262,8 +282,11 @@ def update_patient_health_record():
 		input_json = request.get_json(force=True)
 		current_time = datetime.now()
 
+		if 'chief_complaint' not in input_json:
+			input_json['chief_complaint']=""
+
 		if database.check_patient_healthrecord(input_json['uhid']) == 1:
-			input_data={"modified_at":current_time, "uhid":input_json['uhid'], "health_status":input_json['health_status'],'medical_history':input_json['medical_history'],"consent_obtained":input_json['consent_obtained'],"calibration_needed":input_json['calibration_needed'],'calibration_protocol':input_json['calibration_protocol']}
+			input_data={"modified_at":current_time, "uhid":input_json['uhid'], "health_status":input_json['health_status'],'medical_history':input_json['medical_history'],"consent_obtained":input_json['consent_obtained'],"calibration_needed":input_json['calibration_needed'],'calibration_protocol':input_json['calibration_protocol'],"chief_complaint":input_json['chief_complaint']}
 			update_data=database.update_patient_healthrecord(input_data)
 		else:
 			return jsonify({"success":0,"message":"record not exist"})
@@ -678,7 +701,10 @@ def create_patient_vitals():
 		if check_profile == 1:
 			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
 
-			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"weight":input_json['weight'],"height":input_json['height'],"is_active":True}
+			if 'respiratory_rate' not in input_json:
+				input_json['respiratory_rate']=""
+
+			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"weight":input_json['weight'],"height":input_json['height'],"is_active":True,"respiratory_rate":input_json['respiratory_rate']}
 
 			create_data=database.create_patientvitals(current_data)
 
@@ -713,7 +739,10 @@ def update_patient_vitals():
 
 			if check_data==1:
 
-				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"weight":input_json['weight'],"height":input_json['height']}
+				if 'respiratory_rate' not in input_json:
+					input_json['respiratory_rate']=""
+
+				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"weight":input_json['weight'],"height":input_json['height'],"respiratory_rate":input_json['respiratory_rate']}
 
 				update_data=database.update_patient_vitals(input_data)
 
@@ -773,6 +802,9 @@ def create_patient_measurement():
 			if "stitchflag" not in input_json:
 				input_json['stitchflag']=""
 
+			if "measurement_questionnaire" not in input_json:
+				input_json['measurement_questionnaire']={}
+
 			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'], "posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'], "is_active":True,"refbp":input_json['refbp'],"corrected_bp":input_json['corrected_bp'],"gtbp":input_json['gtbp'],"estimated_bp":input_json['estimated_bp'],
 			"sqstatus": input_json['sqstatus'],
 			"refbpsys": input_json['refbpsys'],
@@ -791,6 +823,7 @@ def create_patient_measurement():
 			"clib_ppgfile":input_json['clib_ppgfile'],
 			"devicedetails":input_json['devicedetails'],
 			"stitchflag":input_json['stitchflag'],
+			"measurement_questionnaire":input_json['measurement_questionnaire'],
 			"rawledfile":input_json['rawledfile']
 			}
 
@@ -874,6 +907,9 @@ def update_patient_measurement():
 				if "devicedetails" not in input_json:
 					input_json['devicedetails']=""
 
+				if "measurement_questionnaire" not in input_json:
+					input_json['measurement_questionnaire']={}
+
 				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'] , "bp_dia":input_json['bp_dia'] ,"bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'],"posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"refbp":input_json['refbp'],"corrected_bp":input_json['corrected_bp'],"gtbp":input_json['gtbp'],"estimated_bp":input_json['estimated_bp'],
 			"sqstatus": input_json['sqstatus'],
 			"refbpsys": input_json['refbpsys'],
@@ -892,6 +928,7 @@ def update_patient_measurement():
 			"clib_ppgfile":input_json['clib_ppgfile'],
 			"devicedetails":input_json['devicedetails'],
 			"stitchflag":input_json['stitchflag'],
+			"measurement_questionnaire":input_json['measurement_questionnaire'],
 			"rawledfile":input_json['rawledfile']
 			}
 

@@ -93,7 +93,7 @@ def update_patient_demographics(input_data):
 	collection = db[collection_name]
 
 	search_query = {"id":input_data["id"]}
-	newValues = {"$set": {"modified_at":input_data['modified_at'], "first_name":input_data['first_name'], "last_name":str(input_data['last_name']), "phone_number":str(input_data['phone_number']), "email":str(input_data['email']), "gender":str(input_data['gender']), "dob":str(input_data['dob']),"age_in_days":input_data['age_in_days'],"avatar": input_data['avatar'],"user_name": input_data['user_name'],"age":input_data['age'],"mr_number":input_data['mr_number']}}
+	newValues = {"$set": {"modified_at":input_data['modified_at'], "first_name":input_data['first_name'], "last_name":str(input_data['last_name']), "phone_number":str(input_data['phone_number']), "email":str(input_data['email']), "gender":str(input_data['gender']), "dob":str(input_data['dob']),"age_in_days":input_data['age_in_days'],"avatar": input_data['avatar'],"user_name": input_data['user_name'],"age":input_data['age'],"mr_number":input_data['mr_number'],"address":input_data['address'],"ethnicity":input_data['ethnicity'],"country_code":input_data['country_code']}}
 
 	result = collection.update_one(search_query,newValues)
 
@@ -273,7 +273,7 @@ def update_patient_healthrecord(input_data):
 	collection = db[collection_name]
 
 	search_query = {"uhid":input_data['uhid'] }
-	newValues = {"$set": {"health_status":input_data['health_status'] }}
+	newValues = {"$set": {"health_status":input_data['health_status'],'medical_history':input_data['medical_history'],"consent_obtained":input_data['consent_obtained'],"calibration_needed":input_data['calibration_needed'],'calibration_protocol':input_data['calibration_protocol'],"chief_complaint":input_data['chief_complaint'] }}
 
 	result = collection.update_one(search_query,newValues)
 
@@ -552,7 +552,7 @@ def update_patient_vitals(input_data):
 
 	search_query = {"uhid":input_data['uhid'],"id":input_data['id'] }
 
-	newValues = {"$set": {"modified_at":input_data['modified_at'],"bp":input_data['bp'], "bp_sys":input_data['bp_sys'], "bp_dia":input_data['bp_dia'], "heart_rate":input_data['heart_rate'], "temperature":input_data['temperature'],"weight":input_data['weight'],"height":input_data['height']}}
+	newValues = {"$set": {"modified_at":input_data['modified_at'],"bp":input_data['bp'], "bp_sys":input_data['bp_sys'], "bp_dia":input_data['bp_dia'], "heart_rate":input_data['heart_rate'], "temperature":input_data['temperature'],"weight":input_data['weight'],"height":input_data['height'],"respiratory_rate":input_data['respiratory_rate']}}
 
 	result = collection.update_one(search_query,newValues)
 
@@ -643,7 +643,7 @@ def update_patient_measurement(input_data):
 	search_query = {"uhid":input_data['uhid'],"id":input_data['id'] }
 
 	newValues = {"$set": {"modified_at":input_data['modified_at'],"measured_date":input_data['measured_date'],"bp":input_data['bp'],"bp_sys":input_data['bp_sys'],"bp_dia":input_data['bp_dia'],"bp_measured_date":input_data['bp_measured_date'],"ppg_file":input_data['ppg_file'],"posture":input_data['posture'],"activity":input_data['activity'],"heart_rate":input_data['heart_rate'],"temperature":input_data['temperature'],"gtbp":input_data['gtbp'],"estimated_bp":input_data['estimated_bp'],
-			"sqstatus": input_json['sqstatus'],
+			"sqstatus": input_data['sqstatus'],
 			"refbpsys": input_data['refbpsys'],
 			"refbpdia": input_data['refbpdia'],
 			"refbppr": input_data['refbppr'],
@@ -651,11 +651,12 @@ def update_patient_measurement(input_data):
 			"refmodel": input_data['refmodel'],
 			"refmsamplingf": input_data['refmsamplingf'],
 			"estimatedres": input_data['estimatedres'],
-			"visitid": input_json['visitid'],
-			"calibration":input_json['calibration'],
-			"healthstatus":input_json['healthstatus'],
-			"stitchflag":input_json['stitchflag'],
-			"rawledfile":input_data['rawledfile']}}
+			"visitid": input_data['visitid'],
+			"calibration":input_data['calibration'],
+			"healthstatus":input_data['healthstatus'],
+			"stitchflag":input_data['stitchflag'],
+			"measurement_questionnaire":input_data['measurement_questionnaire'],
+			"rawledfile":input_data['rawledfile'],}}
 
 	result = collection.update_one(search_query,newValues)
 
