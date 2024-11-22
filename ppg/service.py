@@ -144,6 +144,22 @@ def get_patient_profile():
 		uhid=get_profile[0]['uhid']
 
 		try:
+			if 'chief_complaint' not in get_profile[0]:
+				get_profile[0]['chief_complaint']=""
+
+			if 'address' not in get_profile[0]:
+				get_profile[0]['address']=""
+
+			if 'ethnicity' not in get_profile[0]:
+				get_profile[0]['ethnicity']=""
+
+			if 'country_code' not in get_profile[0]:
+				get_profile[0]['country_code']=""
+
+		except :
+			pass
+
+		try:
 			uhid=get_profile[0]['uhid']
 			health_data=get_patienthealth_record(uhid)
 			get_profile[0]['health_status']=health_data[0]['health_status']
@@ -154,6 +170,18 @@ def get_patient_profile():
 
 		try:
 			vital_data = database.get_patient_vitals(uhid)[0]
+			if 'wrist_size' not in vital_data:
+				vital_data['wrist_size']=""
+
+			if 'bp_dia2' not in vital_data:
+				vital_data['bp_dia2']=""
+
+			if 'bp_sys2' not in vital_data:
+				vital_data['bp_sys2']=""
+
+			if 'bp2' not in vital_data:
+				vital_data['bp2']=""
+				
 			get_profile[0]['vital_details'] = vital_data
 		except Exception as e:
 			get_profile[0]['vital_details']={}
@@ -704,7 +732,19 @@ def create_patient_vitals():
 			if 'respiratory_rate' not in input_json:
 				input_json['respiratory_rate']=""
 
-			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"weight":input_json['weight'],"height":input_json['height'],"is_active":True,"respiratory_rate":input_json['respiratory_rate']}
+			if 'wrist_size' not in input_json:
+				input_json['wrist_size']=""
+
+			if 'bp_dia2' not in input_json:
+				input_json['bp_dia2']=""
+
+			if 'bp_sys2' not in input_json:
+				input_json['bp_sys2']=""
+
+			if 'bp2' not in input_json:
+				input_json['bp2']=""
+
+			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"weight":input_json['weight'],"height":input_json['height'],"is_active":True,"respiratory_rate":input_json['respiratory_rate'],"wrist_size":input_json['wrist_size'],"bp_dia2":input_json['bp_dia2'],"bp_sys2":input_json['bp_sys2'],"bp2":input_json['bp2']}
 
 			create_data=database.create_patientvitals(current_data)
 
@@ -742,7 +782,19 @@ def update_patient_vitals():
 				if 'respiratory_rate' not in input_json:
 					input_json['respiratory_rate']=""
 
-				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"weight":input_json['weight'],"height":input_json['height'],"respiratory_rate":input_json['respiratory_rate']}
+				if 'wrist_size' not in input_json:
+					input_json['wrist_size']=""
+
+				if 'bp_dia2' not in input_json:
+					input_json['bp_dia2']=""
+
+				if 'bp_sys2' not in input_json:
+					input_json['bp_sys2']=""
+
+				if 'bp2' not in input_json:
+					input_json['bp2']=""
+
+				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"weight":input_json['weight'],"height":input_json['height'],"respiratory_rate":input_json['respiratory_rate'],"wrist_size":input_json['wrist_size'],"bp_dia2":input_json['bp_dia2'],"bp_sys2":input_json['bp_sys2'],"bp2":input_json['bp2']}
 
 				update_data=database.update_patient_vitals(input_data)
 
@@ -845,6 +897,13 @@ def get_patient_measurement():
 	try:
 		uhid=request.args.get('uhid',None)
 		get_calibration=getpatient_measurement(uhid)
+		try:
+			if len(get_calibration)!=0:
+				for i in get_calibration:
+					if 'measurement_questionnaire' not in i:
+						i['measurement_questionnaire']={}
+		except:
+			pass
 		get_calibration.sort(key=lambda x: x['created_at'], reverse=True)
 		return jsonify({"success":1,"message":get_calibration})
 	except Exception as e:
@@ -1499,6 +1558,12 @@ def patient_measurement_data(from_date,to_date,uhid):
 		patient_data={}
 		get_measurement=database.get_patient_measurement_report(from_date,to_date,uhid)
 		patient_data['measurement']=get_measurement
+		try:
+			for i in get_measurement:
+				if "measurement_questionnaire" not in i:
+					i["measurement_questionnaire"]={}
+		except:
+			pass
 		try:
 			vital_data = database.get_patient_vitals(uhid)[0]
 			patient_data['vital_details'] = vital_data
