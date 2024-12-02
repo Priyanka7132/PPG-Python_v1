@@ -11,6 +11,7 @@ import binascii
 from functools import wraps
 import json
 from ppg.BP_Estimation_Models_Files import main as onnx_model
+from ppg.fidelius import fidelius
 import os
 import subprocess
 import shutil
@@ -49,7 +50,14 @@ def create_patient_profile():
 		if 'phone_number' not in input_json:
 			return jsonify({'success' : 0, 'message' : 'phone_number is missing'})
 
-		check_profile=database.check_patient_demographics(input_json['uhid'],input_json['phone_number'])
+		uhid = input_json['uhid']
+		# uhid =encrypt_raw_data(input_json['uhid'])#input_json['uhid'] #uhid encryption
+		phone_number = input_json['phone_number']
+		# phone_number=encrypt_raw_data(input_json['phone_number'])#input_json['phone_number']
+		mr_number = (input_json['mr_number']).upper()
+		# mr_number=encrypt_raw_data(mr_number)#input_json['phone_number']
+
+		check_profile=database.check_patient_demographics(uhid,phone_number)
 
 		if check_profile == 0:
 
@@ -60,8 +68,7 @@ def create_patient_profile():
 			# 	print("mr issue:",e)
 
 			if len(input_json['mr_number'])!=0:
-
-				check_mr = database.check_patient_mr((input_json['mr_number']).upper())
+				check_mr = database.check_patient_mr((mr_number))
 				if check_mr == 1:
 					return jsonify({'success' : 0, 'message' : 'mr_number already exist'})
 				else:
@@ -78,8 +85,12 @@ def create_patient_profile():
 			if 'country_code' not in input_json:
 				input_json['country_code']=""
 
-			input_data={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "uhid": input_json['uhid'],"gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age":input_json['age'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"mr_number":new_mr,"is_active":True,"address":input_json['address'],"ethnicity":input_json['ethnicity'],"country_code":input_json['country_code']}
+			if 'notes' not in input_json:
+				input_json['notes']=""
 
+			input_data={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "uhid": input_json['uhid'],"gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age":input_json['age'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"mr_number":new_mr,"is_active":True,"address":input_json['address'],"ethnicity":input_json['ethnicity'],"country_code":input_json['country_code'],"notes":input_json['notes']}
+
+			# input_data=encrypt_raw_data(input_data)
 
 			create_data=database.create_patient_demographics(input_data)
 
@@ -140,7 +151,20 @@ def get_patient_profile():
 		user_name=request.args.get('user_name',None)
 		if user_name != None:
 			user_name=unquote(user_name)
+
+
+		# if uhid != None:
+		# 	uhid =encrypt_raw_data(uhid)#input_json['uhid'] #uhid encryption
+		# if phone_number != None:
+		# 	phone_number=encrypt_raw_data(phone_number)#input_json['phone_number']
+		# if mr_number != None:
+		# 	mr_number=encrypt_raw_data(mr_number)#input_json['phone_number']
+		# if user_name != None:
+		# 	user_name=encrypt_raw_data(user_name)#input_json['phone_number']
+
 		get_profile=database.get_patient_demographics(uhid,phone_number,mr_number,user_name)
+		# get_profile = [decrypt_raw_data(get_profile[0])] #decrypt already encrypted data
+
 		uhid=get_profile[0]['uhid']
 
 		try:
@@ -155,6 +179,9 @@ def get_patient_profile():
 
 			if 'country_code' not in get_profile[0]:
 				get_profile[0]['country_code']=""
+
+			if 'notes' not in get_profile[0]:
+				get_profile[0]['notes']=""
 
 		except :
 			pass
@@ -225,9 +252,20 @@ def get_patient_name_search():
 		user_name=request.args.get('user_name',None)
 		phone_number=request.args.get('phone_number',None)
 		mr_number=request.args.get('mr_number',None)
+
+		# if uhid != None:
+		# 	uhid =encrypt_raw_data(uhid)#input_json['uhid'] #uhid encryption
+		# if phone_number != None:
+		# 	phone_number=encrypt_raw_data(phone_number)#input_json['phone_number']
+		# if mr_number != None:
+		# 	mr_number=encrypt_raw_data(mr_number)#input_json['phone_number']
+		# if user_name != None:
+		# 	user_name=encrypt_raw_data(user_name)#input_json['phone_number']
+
 		get_profile=database.get_patient_demographics(uhid,phone_number,mr_number,user_name)
 
 		for i in get_profile:
+			# i = decrypt_raw_data(i) #decrypt already encrypted data
 			uhid=i['uhid']
 
 			try:
@@ -291,7 +329,12 @@ def update_patient_profile():
 		if 'country_code' not in input_json:
 			input_json['country_code']=""
 
-		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'], "phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"age":input_json['age'],"mr_number":input_json['mr_number'],"address":input_json['address'],"ethnicity":input_json['ethnicity'],"country_code":input_json['country_code']}
+		if 'notes' not in input_json:
+			input_json['notes']=""
+
+		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'], "phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"age":input_json['age'],"mr_number":input_json['mr_number'],"address":input_json['address'],"ethnicity":input_json['ethnicity'],"country_code":input_json['country_code'],"notes":input_json['notes']}
+
+		# input_data=encrypt_raw_data(input_data) #uhid encryption
 		update_data=database.update_patient_demographics(input_data)
 
 		if update_data==0:
@@ -612,12 +655,15 @@ def create_patient_calibration():
 		if 'uhid' not in input_json:
 			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
 
-		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+		uhid = input_json['uhid']
+		# uhid =encrypt_raw_data(input_json['uhid']) #uhid encryption
+
+		check_profile=database.check_patient_demographics(uhid,None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
+			get_profile=database.get_patient_demographics(uhid,None,None,None)
 
-			if database.check_patient_calibration(input_json['uhid'])==1:
+			if database.check_patient_calibration(uhid)==1:
 				print("here1")
 				return jsonify({"success":1,"message":"already created"})
 
@@ -656,10 +702,13 @@ def update_patient_calibration():
 
 		current_time = datetime.now()
 
-		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+		uhid = input_json['uhid']
+		# uhid =encrypt_raw_data(input_json['uhid']) #uhid encryption
+
+		check_profile=database.check_patient_demographics(uhid,None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
+			get_profile=database.get_patient_demographics(uhid,None,None,None)
 
 			check_data=database.check_patient_calibration_record(input_json)
 
@@ -724,10 +773,12 @@ def create_patient_vitals():
 		if 'uhid' not in input_json:
 			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
 
-		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+		uhid = input_json['uhid']
+		# uhid =encrypt_raw_data(input_json['uhid']) #uhid encryption
+		check_profile=database.check_patient_demographics(uhid,None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
+			get_profile=database.get_patient_demographics(uhid,None,None,None)
 
 			if 'respiratory_rate' not in input_json:
 				input_json['respiratory_rate']=""
@@ -770,10 +821,12 @@ def update_patient_vitals():
 
 		current_time = datetime.now()
 
-		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+		uhid = input_json['uhid']
+		# uhid =encrypt_raw_data(input_json['uhid']) #uhid encryption
+		check_profile=database.check_patient_demographics(uhid,None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
+			get_profile=database.get_patient_demographics(uhid,None,None,None)
 
 			check_data=database.check_patient_vitals(input_json['uhid'])
 
@@ -822,10 +875,12 @@ def create_patient_measurement():
 		if 'uhid' not in input_json:
 			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
 
-		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+		uhid = input_json['uhid']
+		# uhid =encrypt_raw_data(input_json['uhid']) #uhid encryption
+		check_profile=database.check_patient_demographics(uhid,None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
+			get_profile=database.get_patient_demographics(uhid,None,None,None)
 
 			try:
 				if "corrected_bp" not in input_json:
@@ -933,12 +988,15 @@ def update_patient_measurement():
 
 		current_time = datetime.now()
 
-		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+		uhid = input_json['uhid']
+		# uhid =encrypt_raw_data(input_json['uhid']) #uhid encryption
+
+		check_profile=database.check_patient_demographics(uhid,None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
+			get_profile=database.get_patient_demographics(uhid,None,None,None)
 
-			check_data=database.check_patient_measurement(input_json['uhid'])
+			check_data=database.check_patient_measurement(uhid)
 
 			if check_data==1:
 
@@ -1019,10 +1077,13 @@ def create_patient_profile_measurement():
 		if 'uhid' not in input_json:
 			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
 
-		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+		uhid = input_json['uhid']
+		# uhid =encrypt_raw_data(input_json['uhid']) #uhid encryption
+
+		check_profile=database.check_patient_demographics(uhid,None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
+			get_profile=database.get_patient_demographics(uhid,None,None,None)
 
 			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'], "posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'], "is_active":True}
 
@@ -1072,10 +1133,13 @@ def update_patient_profile_measurement():
 
 		current_time = datetime.now()
 
-		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+		uhid = input_json['uhid']
+		# uhid =encrypt_raw_data(input_json['uhid']) #uhid encryption
+
+		check_profile=database.check_patient_demographics(uhid,None)
 
 		if check_profile == 1:
-			get_profile=database.get_patient_demographics(input_json['uhid'],None,None,None)
+			get_profile=database.get_patient_demographics(uhid,None,None,None)
 
 			check_data=database.check_patient_profile_measurement(input_json['uhid'])
 
@@ -1578,6 +1642,7 @@ def patient_measurement_data(from_date,to_date,uhid):
 			patient_data['health_record']={}
 
 		try:
+			# uhid =encrypt_raw_data(uhid) #uhid encryption
 			get_profile=database.get_patient_demographics(uhid,None,None,None)
 			site_details=database.get_patient_sitedetails(get_profile[0]['id'])
 			patient_data['operator_name']=site_details[0]['operator_name']
@@ -1836,9 +1901,9 @@ def estimate_patient_clib_bp_dump():
 				destination_path = os.path.join(destination_folder, os.path.basename(source_path) + '.csv')
 				# Check if the source file exists before attempting to copy
 				if os.path.exists(source_path):
-				    # Copy the file
-				    shutil.copy(source_path, destination_path)
-				    print("Source file copied")
+					# Copy the file
+					shutil.copy(source_path, destination_path)
+					print("Source file copied")
 				else:
 					print("Source file does not exist")
 
@@ -1880,3 +1945,124 @@ def estimate_patient_clib_bp_dump():
 	except Exception as e:
 		print("ee:",e)
 		return jsonify({"success":0,"message":"unable to estimate"})
+
+
+#get ota files list
+@service_url.route("/generate/secrect/tokens", methods=['GET'])
+@account
+def generate_secrect_keys():
+	try:
+		get_data = generate_secrect_keys()
+		return jsonify({"success": 1, "message": get_data})
+	except Exception as e:
+		print("ee:", e)
+		return jsonify({"success": 0, "message": "unable to generate"})
+
+# generate secrect public and private keys to encrypt raw data
+def generate_secrect_keys():
+	try:
+		generate_sender_secrect = fidelius.getEcdhKeyMaterial() #generate security keys
+		generate_receiver_secrect = fidelius.getEcdhKeyMaterial() #generate security keys
+		current_time = datetime.now()
+		security_keys = {"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time,"sender_secrect":generate_sender_secrect,"receiver_secrect":generate_receiver_secrect}
+
+		return security_keys
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to generate"})
+
+# encrtpt raw data
+def encrypt_raw_data(raw_data):
+	try:
+		#encrypt logic
+		stringToEncrypt=raw_data
+		receiver_public_key="BB4AQmFr6a7ByZxoEd9sU6indPRKL+MKwZVTIGkzvssBYNJqVQhcV45ODCZqQQh+tS9FsRwYZSL6ySkiAp2+MGc="
+		receiver_nonce_key="7xniOoj1C21ZIqCDORtaER7RJ0/80VOhuJqbKj5aEyI="
+		sender_private_key="Cl2LcQlT70Q32PJ7qT9ZkzEOCEkazoh9vMTXbQF5glI="
+		sender_nonce="1JVXM/017O9vtwe/Y5mQjWqwM3TcCFE34O1rNZG2Exs="
+
+		if isinstance(stringToEncrypt, dict):
+			for key,stringToEncrypt  in raw_data.items():
+
+				if key == 'created_at' or key == 'modified_at' or key == 'id' or key == 'is_active' or type(stringToEncrypt) == bool:
+					continue
+
+				if isinstance(stringToEncrypt, dict) or isinstance(stringToEncrypt, list) :
+					stringToEncrypt=str(stringToEncrypt)
+
+				Encryptdata = fidelius.Encryptor(stringToEncrypt,receiver_public_key,receiver_nonce_key,sender_private_key,sender_nonce)
+				raw_data[key] = Encryptdata['encryptedData']
+
+		elif isinstance(stringToEncrypt, str):
+			Encryptdata = fidelius.Encryptor(stringToEncrypt,receiver_public_key,receiver_nonce_key,sender_private_key,sender_nonce)
+			raw_data = Encryptdata['encryptedData']
+		else:
+			return "not valid type"
+
+		return raw_data
+
+	except Exception as e:
+		print("encrypt err:",e)
+		return jsonify({"success":0,"message":"unable to encrypt"})
+
+
+#create sample api
+@service_url.route("/create/sample/", methods=['POSt'])
+# @account
+def create_sample():
+	try:
+		input_json = request.get_json(force=True)
+		input_json = encrypt_raw_data(input_json)
+		create_data = database.create_encrtpted_data(input_json)
+
+		return jsonify({"success":1,"message":"successfully created"})
+
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to create"})
+
+
+# decrtpt raw data
+def decrypt_raw_data(raw_data):
+	try:
+		#decrypt logic
+		sender_public_key = "BECPsc9S1Lf9b4hi1OuBCq104Evjex2kB+S6y3ioWmwgBnYrKuZrRzCAdpu1ztrtrIYBEp2x1M6K1ARDVBP2zN4="
+		receiver_nonce_key="7xniOoj1C21ZIqCDORtaER7RJ0/80VOhuJqbKj5aEyI="
+		receiver_private_key="CijkFOSsK1Tv6rAZspWJ++CEwB5SUsA7sqhKNe2vsVQ="
+		sender_nonce="1JVXM/017O9vtwe/Y5mQjWqwM3TcCFE34O1rNZG2Exs="
+
+		if isinstance(raw_data, dict): 
+
+			for key, encryptedData in raw_data.items():
+				if key == 'created_at' or key == 'modified_at' or key == 'id' or key == 'is_active' or type(encryptedData) == bool:
+					continue
+				Decryptdata = fidelius.Decryptor(encryptedData, receiver_nonce_key, sender_nonce, receiver_private_key, sender_public_key)
+				raw_data[key] = Decryptdata['decryptedData']
+
+		elif isinstance(raw_data, str):
+			Decryptdata = fidelius.Decryptor(encryptedData, receiver_nonce_key, sender_nonce, receiver_private_key, sender_public_key)
+			raw_data = Decryptdata['decryptedData']
+
+		else:
+			return "not valid type"
+
+		return raw_data
+
+	except Exception as e:
+		print("decrypt err:",e)
+		return jsonify({"success":0,"message":"unable to decrypt"})
+
+#get sample api
+@service_url.route("/get/sample/", methods=['GET'])
+# @account
+def get_sample():
+	try:
+		name=request.args.get('name',None)
+		name = encrypt_raw_data(name)
+		get_encrypted=database.get_encrtpted_data(name)
+		decrypted_data=decrypt_raw_data(get_encrypted[0])
+		return jsonify({"success":1,"message":get_encrypted})
+
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to get"})

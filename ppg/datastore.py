@@ -1,7 +1,25 @@
-from pymongo import MongoClient
+# from pymongo import MongoClient
+from pymongo.mongo_client import MongoClient
+import urllib.request
+import urllib.parse
+from pymongo.server_api import ServerApi
 #config for the Mongodb
-client = MongoClient("mongodb://localhost:27017/")
-# client = MongoClient("mongodb://64.227.138.214:27017/")
+# client = MongoClient("mongodb://localhost:27017/")
+# client = MongoClient("mongodb://64.227.138.214:27017/") #production digitalocean
+
+#credentials
+user_name = urllib.parse.quote_plus('info')
+password = urllib.parse.quote_plus('vU7mk2TboN0INBce')
+uri="mongodb+srv://"+user_name+":"+password+"@cluster0.hheqm.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0&tls=true&tlsAllowInvalidCertificates=true"
+# Create a new client and connect to the server
+client = MongoClient(uri, server_api=ServerApi('1'))
+ 
+# Send a ping to confirm a successful connection
+try:
+    client.admin.command('ping')
+    print("Pinged your deployment. You successfully connected to MongoDB!")
+except Exception as e:
+    print("db er:",e)
 
 def create_patient_demographics(input_data):
 	db_name = 'ppg'
@@ -93,7 +111,7 @@ def update_patient_demographics(input_data):
 	collection = db[collection_name]
 
 	search_query = {"id":input_data["id"]}
-	newValues = {"$set": {"modified_at":input_data['modified_at'], "first_name":input_data['first_name'], "last_name":str(input_data['last_name']), "phone_number":str(input_data['phone_number']), "email":str(input_data['email']), "gender":str(input_data['gender']), "dob":str(input_data['dob']),"age_in_days":input_data['age_in_days'],"avatar": input_data['avatar'],"user_name": input_data['user_name'],"age":input_data['age'],"mr_number":input_data['mr_number'],"address":input_data['address'],"ethnicity":input_data['ethnicity'],"country_code":input_data['country_code']}}
+	newValues = {"$set": {"modified_at":input_data['modified_at'], "first_name":input_data['first_name'], "last_name":str(input_data['last_name']), "phone_number":str(input_data['phone_number']), "email":str(input_data['email']), "gender":str(input_data['gender']), "dob":str(input_data['dob']),"age_in_days":input_data['age_in_days'],"avatar": input_data['avatar'],"user_name": input_data['user_name'],"age":input_data['age'],"mr_number":input_data['mr_number'],"address":input_data['address'],"ethnicity":input_data['ethnicity'],"country_code":input_data['country_code'],"notes":input_data['notes']}}
 
 	result = collection.update_one(search_query,newValues)
 
@@ -1053,3 +1071,24 @@ def update_patient_measurement_dump(input_data):
 
 	return status
 
+def create_encrtpted_data(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_encrtpted_data'
+	db = client[db_name]
+	collection = db[collection_name]
+	create_record = collection.insert_one(input_data)
+	return 'success'
+
+
+def get_encrtpted_data(input_data):
+	dbname = 'ppg'
+	collection_name = 'ppg_encrtpted_data'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	result = collection.find({"name":input_data},{'_id':0})
+	final_result=[]
+	for i in result:
+		final_result.append(i)
+
+	return final_result
