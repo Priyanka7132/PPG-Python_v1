@@ -570,7 +570,7 @@ def update_patient_vitals(input_data):
 
 	search_query = {"uhid":input_data['uhid'],"id":input_data['id'] }
 
-	newValues = {"$set": {"modified_at":input_data['modified_at'],"bp":input_data['bp'], "bp_sys":input_data['bp_sys'], "bp_dia":input_data['bp_dia'], "heart_rate":input_data['heart_rate'], "temperature":input_data['temperature'],"weight":input_data['weight'],"height":input_data['height'],"respiratory_rate":input_data['respiratory_rate']}}
+	newValues = {"$set": {"modified_at":input_data['modified_at'],"bp":input_data['bp'], "bp_sys":input_data['bp_sys'], "bp_dia":input_data['bp_dia'], "heart_rate":input_data['heart_rate'], "temperature":input_data['temperature'],"weight":input_data['weight'],"height":input_data['height'],"respiratory_rate":input_data['respiratory_rate'],"wrist_size":input_data['wrist_size'],"bp_dia2":input_data['bp_dia2'],"bp_sys2":input_data['bp_sys2'],"bp2":input_data['bp2']}}
 
 	result = collection.update_one(search_query,newValues)
 
