@@ -982,7 +982,7 @@ def get_operator_list():
 	db = client[dbname]
 	collection = db[collection_name]
 
-	profile_data = collection.find({"user_type":"operator"},{'_id':0})
+	profile_data = collection.find({"user_type":"operator","is_active":True},{'_id':0})
 	
 	arr_data = []
 	for x in profile_data:
