@@ -29,6 +29,23 @@ def create_patient_demographics(input_data):
 	create_record = collection.insert_one(input_data)
 	return 'success'
 
+
+def create_patient_demographics_log(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_patient_demographics_log'
+	db = client[db_name]
+	collection = db[collection_name]
+	create_record = collection.insert_one(input_data)
+	return 'success'
+
+def create_api_access_log(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_api_access_log'
+	db = client[db_name]
+	collection = db[collection_name]
+	create_record = collection.insert_one(input_data)
+	return 'success'
+
 def get_patient_demographics(uhid,phone_number,mr_number,user_name):
 	dbname = 'ppg'
 	collection_name = 'ppg_patient_demographics'
@@ -274,6 +291,7 @@ def get_patient_healthrecord(uhid):
 	collection = db[collection_name]
 
 	search_query = {"uhid":uhid, "is_active":True}
+	print("search_query:",search_query)
 	profile_data = collection.find(search_query,{'_id':0})
 	
 	arr_data = []
@@ -673,7 +691,7 @@ def update_patient_measurement(input_data):
 			"calibration":input_data['calibration'],
 			"healthstatus":input_data['healthstatus'],
 			"stitchflag":input_data['stitchflag'],
-			"measurement_questionnaire":input_data['measurement_questionnaire'],
+			"questions":input_data['questions'],
 			"rawledfile":input_data['rawledfile'],}}
 
 	result = collection.update_one(search_query,newValues)
