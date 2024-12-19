@@ -1613,7 +1613,19 @@ def get_ppg_csv_file():
 	except Exception as e:
 		print("ee:", e)
 		return jsonify({"success": 0, "message": "unable to get file"})
-		
+
+
+#get uploaded file
+@service_url.route('/get/ppg/csv/file/trail', methods=['GET'])
+def get_ppg_csv_file_trail():
+	try:
+		file=request.args.get('file',None)
+		# file_path = 'F:/Office Work/Helyxon/Environment/PPG/' + file
+		file_path = '/home/PPG-Python/ppg_files/csv/' + file
+		return send_file(file_path, as_attachment=True)
+	except Exception as e:
+		print("ee:", e)
+		return jsonify({"success": 0, "message": "unable to get file"})
 
 #create_patient_ bp using onnx models
 @service_url.route("/estimate/patient/bp", methods=['POST'])
