@@ -1188,6 +1188,9 @@ def create_patient_measurement():
 			if "questions" not in input_json:
 				input_json['questions']=[]
 
+			if "recordingstarttime" not in input_json:
+				input_json['recordingstarttime']=""
+
 			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'], "posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'], "is_active":True,"refbp":input_json['refbp'],"corrected_bp":input_json['corrected_bp'],"gtbp":input_json['gtbp'],"estimated_bp":input_json['estimated_bp'],
 			"sqstatus": input_json['sqstatus'],
 			"refbpsys": input_json['refbpsys'],
@@ -1207,6 +1210,7 @@ def create_patient_measurement():
 			"devicedetails":input_json['devicedetails'],
 			"stitchflag":input_json['stitchflag'],
 			"questions":input_json['questions'],
+			"recordingstarttime":input_json['recordingstarttime'],
 			"rawledfile":input_json['rawledfile']
 			}
 
@@ -1319,6 +1323,9 @@ def update_patient_measurement():
 				if "questions" not in input_json:
 					input_json['questions']=[]
 
+				if "recordingstarttime" not in input_json:
+					input_json['recordingstarttime']=""
+
 				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'] , "bp_dia":input_json['bp_dia'] ,"bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'],"posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"refbp":input_json['refbp'],"corrected_bp":input_json['corrected_bp'],"gtbp":input_json['gtbp'],"estimated_bp":input_json['estimated_bp'],
 			"sqstatus": input_json['sqstatus'],
 			"refbpsys": input_json['refbpsys'],
@@ -1338,6 +1345,7 @@ def update_patient_measurement():
 			"devicedetails":input_json['devicedetails'],
 			"stitchflag":input_json['stitchflag'],
 			"questions":input_json['questions'],
+			"recordingstarttime":input_json['recordingstarttime'],
 			"rawledfile":input_json['rawledfile']
 			}
 
@@ -2156,6 +2164,7 @@ def get_patient_measurement_report_trail():
 				patient_data=patient_measurement_data(from_date,to_date,i)
 				final_data.append(patient_data)
 
+		# final_data=sorted(final_data,key=lambda i:(i['measurement'][0]['created_at']),reverse=True)
 		final_data=sorted(final_data,key=lambda i:(i['measurement'][0]['created_at']),reverse=True)
 		for i in final_data:
 			if 'measurement' in i:
@@ -2177,6 +2186,9 @@ def patient_measurement_data(from_date,to_date,uhid):
 			for i in get_measurement:
 				if "questions" not in i:
 					i["questions"]=[]
+
+				if "recordingstarttime" not in i:
+					i["recordingstarttime"]=""
 		except:
 			pass
 		try:
