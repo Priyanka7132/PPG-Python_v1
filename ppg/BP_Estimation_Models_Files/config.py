@@ -18,6 +18,7 @@
 # systolicBaseModel = './ppg/BP_Estimation_Models_Files/systolicModel_R12-6_V0-1.onnx'
 # diastolicBaseModel = './ppg/BP_Estimation_Models_Files/diastolicModel_R12-6_V0-1.onnx'
 
+prdVersion = 'V1.2.2.1'
 systolicBaseModel = './ppg/BP_Estimation_Models_Files/systolicModel_R13_V0-1.onnx'
 diastolicBaseModel = './ppg/BP_Estimation_Models_Files/diastolicModel_R13_V0-1.onnx'
 
@@ -34,12 +35,12 @@ diastolicFtModel = './ppg/BP_Estimation_Models_Files/diastolicModel_FT_R12-6_V0-
 
 
 reqFS = 500
-dataDuration = 20
 windowFrame = 8
+minDuration = 10
 
 class config():
 
-    def __init__(self,sbpBaseModel=systolicBaseModel, dbpBaseModel=diastolicBaseModel,
-                 requiredFs=reqFS, duration=dataDuration,
-                 winFrame=windowFrame, sbpFtModel=systolicFtModel, dbpFtModel=diastolicFtModel):
+    def __init__(self,productVer = prdVersion, sbpBaseModel=systolicBaseModel, dbpBaseModel=diastolicBaseModel,
+                 minTime = minDuration, sbpFtModel=systolicFtModel, dbpFtModel=diastolicFtModel, requiredFs=reqFS,
+                 winFrame=windowFrame):
         self.var

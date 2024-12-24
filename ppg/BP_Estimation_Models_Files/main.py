@@ -16,6 +16,7 @@ from ppg.BP_Estimation_Models_Files import loadModel as model
 from ppg.BP_Estimation_Models_Files import loadData as ip
 from ppg.BP_Estimation_Models_Files import config as cf
 from ppg.BP_Estimation_Models_Files import bpCorrection as bpc
+from ppg.BP_Estimation_Models_Files import sanityCheck as sc
 import sys
 import json
 import datetime
@@ -24,6 +25,23 @@ import os
 
 
 def getJsonString(timeStamp,sysVer,diaVer,testId,meanSBP,meanDBP,medianSBP,medianDBP,meanSBPc,meanDBPc,medianSBPc,medianDBPc,errorCode,errorMsg):
+    """
+    :param timeStamp: -> str -> Execution Time Stamp (2024-12-19 12:29:07)
+    :param sysVer: -> str -> Systolic Model Version (systolicModel_R13_V0-1_V1.2.2.1)
+    :param diaVer: -> str -> Diastolic Model Version (diastolicModel_R13_V0-1_V1.2.2.1)
+    :param testId: -> str -> Record ID ("Rec_001")
+
+    :param meanSBP: -> int -> Mean of the SBP model estimates for 8s overlapped PPG data (122)
+    :param meanDBP: -> int -> Mean of the DBP model estimates for 8s overlapped PPG data (62)
+    :param medianSBP: -> int -> Median of the SBP model estimates for 8s overlapped PPG data (122)
+    :param medianDBP: -> int -> Median of the DBP model estimates for 8s overlapped PPG data (62)
+    :param meanSBPc: -> int -> Corrected SBP value using meanSBP (122)
+    :param meanDBPc: -> int -> Corrected DBP value using meanSBP (62)
+    :param medianSBPc: -> int -> Corrected SBP value using medianSBP (122)
+    :param medianDBPc: -> int -> Corrected DBP value using medianDBP (62)
+    :param errorCode: -> str -> Error code if any (''/'EC010')
+    :param errorMsg: -> str -> Error message if any (''/'Unable to estimate SBP and DBP')
+    """
     jsonDict = {"TimeStamp":timeStamp,
                 "sbpModelVersion":sysVer,
                 "dbpModelVersion":diaVer,
@@ -43,7 +61,30 @@ def getJsonString(timeStamp,sysVer,diaVer,testId,meanSBP,meanDBP,medianSBP,media
     jsonStr = json.dumps(jsonDict,indent=4)
     return jsonStr
 
-def estimateBP(testId,fileName,inputFS,modelType,refSBP,refDBP,heartRate,gender,sqiInfo):
+def estimateBP(testId,fileName,inputFS,modelType,refSBP,refDBP,heartRate,gender,sqiInfo,bpLogicInfo, directionInfo, dataDuration):
+    """
+    :param testId: -> str -> Record ID ("Rec_001")
+    :param fileName: -> str -> Input CSV Filename ("Rec_001.csv or /path/to/Rec_001.csv")
+    :param inputFS: -> int -> Input Data Sampling Frequency (500)
+    :param modelType: -> str -> Basemodel/Finetune Model ("B/F")
+    :param refSBP: -> int -> Reference SBP (120)
+    :param refDBP: -> int -> Reference DBP (80)
+    :param pulseRate: -> int/float -> Pulse Rate(60/60.0)
+    :param gender: -> str -> Gender ("M/F/N")
+    :param sqiInfo: -> int -> SQI information of denoise data (1/2/0)
+    :param bpLogicInfo: -> int -> BP Correction Logic Information (0/1)
+    :param directionInfo: -> int -> Direction Information (1/2/3)
+                             -------------------------------------------
+                          -> | Direction = 1 | Resting Side BP          |
+                             -------------------------------------------
+                          -> | Direction = 2 | Induced Low BP           |
+                             -------------------------------------------
+                          -> | Direction = 3 | Induced High BP          |
+                             -------------------------------------------
+                          -> | Direction = 0 | Direction not available  |
+                             -------------------------------------------
+    :param dataDuration: -> int -> Duration of the PPG Data (10/20/30...)
+    """
     # Initialization
     meanSBP = []
     meanDBP = []
@@ -55,10 +96,27 @@ def estimateBP(testId,fileName,inputFS,modelType,refSBP,refDBP,heartRate,gender,
     medianDBPc = []
     timeStamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
+    # Saving version number
+    sysName, ext = os.path.splitext(cf.systolicBaseModel)
+    diaName, ext = os.path.splitext(cf.diastolicBaseModel)
+    sysVer = sysName + '_' + cf.prdVersion
+    diaVer = diaName + '_' + cf.prdVersion
+
+    # Input Data Validation
+    allNotGood, errorCode, errorMsg = sc.inputValidation(testId, fileName, inputFS, modelType, refSBP, refDBP, heartRate,
+                                                         gender, sqiInfo, bpLogicInfo, directionInfo, dataDuration)
+
+    if allNotGood:
+        result = getJsonString(timeStamp, sysVer, diaVer, testId,
+                               meanSBP, meanDBP, medianSBP, medianDBP,
+                               meanSBPc, meanDBPc, medianSBPc, medianDBPc,
+                               errorCode, errorMsg)
+        return result
+
+
     # Checking SQI and Pulse Rate to decide whether to estimate SBP and DBP or not.
     if (sqiInfo == 2 or sqiInfo == 0) and (heartRate<=50 or heartRate>=150):
 
-        print("here1")
         errorCode = 'EC010'
         errorMsg = 'Unable to estimate SBP and DBP.'
         sysVer = ''
@@ -68,7 +126,6 @@ def estimateBP(testId,fileName,inputFS,modelType,refSBP,refDBP,heartRate,gender,
                                meanSBPc, meanDBPc, medianSBPc, medianDBPc,
                                errorCode, errorMsg)
 
-        print("result new:",result)
         return result
 
     if modelType == 'B':
@@ -89,29 +146,11 @@ def estimateBP(testId,fileName,inputFS,modelType,refSBP,refDBP,heartRate,gender,
         return result
 
     reqFS = cf.reqFS
-    dataDuration = cf.dataDuration
+
     windowFrame = cf.windowFrame
-
-    sysName,ext = os.path.splitext(systolicModel)
-    diaName,ext = os.path.splitext(diastolicModel)
-    
-    # sysVer = sysName[-4:]
-    # diaVer = diaName[-4:]
-
-    sysVer = sysName
-    diaVer = diaName
 
     sbp = []
     dbp = []
-
-    # # Input Arguments Validation
-    # if len(sys.argv) != 4:
-    #     errorCode = 'EC010'
-    #     errorMsg = 'Insufficient Input Arguments'
-    #     result = getJsonString(timeStamp,sysVer,diaVer,testId,
-    #                                meanSBP,meanDBP,medianSBP,medianDBP,
-    #                                errorCode,errorMsg)
-    #     return result
 
     # Input Data Parsing
     status,ppgData,errorCode,errorMsg = ip.readData(fileName,inputFS,reqFS,dataDuration)
@@ -147,8 +186,12 @@ def estimateBP(testId,fileName,inputFS,modelType,refSBP,refDBP,heartRate,gender,
         medianSBPc = medianSBP
         medianDBPc = medianDBP
     else:
-        meanSBPc,meanDBPc = bpc.correctBP(meanSBP,meanDBP,refSBP,refDBP,heartRate,gender)
-        medianSBPc,medianDBPc = bpc.correctBP(medianSBP,medianDBP,refSBP,refDBP,heartRate,gender)
+        if bpLogicInfo == 0:
+            meanSBPc, meanDBPc = bpc.correctBP1(meanSBP, meanDBP, refSBP, refDBP, heartRate, gender)
+            medianSBPc, medianDBPc = bpc.correctBP1(medianSBP, medianDBP, refSBP, refDBP, heartRate, gender)
+        elif bpLogicInfo == 1:
+            meanSBPc, meanDBPc = bpc.correctBP2(meanSBP, meanDBP, refSBP, refDBP, heartRate, gender, directionInfo)
+            medianSBPc, medianDBPc = bpc.correctBP2(medianSBP, medianDBP, refSBP, refDBP, heartRate, gender, directionInfo)
         
 
     # Creating Successful JSON String

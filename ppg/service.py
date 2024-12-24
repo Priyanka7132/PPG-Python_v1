@@ -1684,7 +1684,18 @@ def estimate_patient_bp():
 			except:
 				sqiInfo = 0
 
-			result = onnx_model.estimateBP(testid, save_path, samplingf, modelselect, referenceSBP, referenceDBP, heartRate, gender, sqiInfo)
+			bpLogicInfo = int(request.form.get("bp_Logic",1)) # 0-Perform old BP Correction
+															# 1-Perform new BP Correction and also support old BP correction
+
+			directionInfo = int(request.form.get("direction",0)) # 1-Resting Side BP
+															# 2-Induced Low BP
+															# 3-Induced High BP
+															# 0-Direction not available.
+			
+			durationInfo = int(request.form.get("dataduration",0))# 10 or Multiple of 10s
+
+
+			result = onnx_model.estimateBP(testid, save_path, samplingf, modelselect, referenceSBP, referenceDBP, heartRate, gender, sqiInfo, bpLogicInfo, directionInfo, durationInfo)
 			result = json.loads(result)
 			
 			return jsonify({"success":1,"message":result})
@@ -2451,7 +2462,7 @@ def estimate_patient_clib_bp():
 			# Set the LD_LIBRARY_PATH environment variable
 			set_library = os.environ['LD_LIBRARY_PATH'] = '/home/PPG-Python/ppg/C-Library/exec/'
 
-			command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.2S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag)]
+			command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.2.1S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag)]
 
 			print("command:",command)
 
@@ -2520,7 +2531,7 @@ def estimate_patient_clib_bp_dump():
 
 				# Set the LD_LIBRARY_PATH environment variable
 				set_library = os.environ['LD_LIBRARY_PATH'] = '/home/PPG-Python/ppg/C-Library/exec/'	
-				command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.2S', '/var/www/html/ppg/exec/pre_denoise/'+str(i['ppg_file'])+'.csv', '/var/www/html/ppg/exec/post_denoise/', str(record_name), sampling_frequency, analysis_flag, data_duration, de_noise_flag,stitch_flag]
+				command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.2.1S', '/var/www/html/ppg/exec/pre_denoise/'+str(i['ppg_file'])+'.csv', '/var/www/html/ppg/exec/post_denoise/', str(record_name), sampling_frequency, analysis_flag, data_duration, de_noise_flag,stitch_flag]
 
 				result = subprocess.run(command, capture_output=True, text=True)
 

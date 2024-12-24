@@ -3,7 +3,8 @@
 ## Copyright (c) iMedrix - All Rights Reserved
 ##
 ## Program Name: BP Estimation Algorithm - Test Environment
-## Product Version Details: Version 1.0
+## Function Version Details: Version 1.2.2.1
+## Product Version Details: Version 1.2.2.1
 ## Description:
 ##
 ## Error Codes:
@@ -16,7 +17,7 @@
 ## Authors: Pramod K
 ##          Niranjan R
 ##         
-## Last Update: 
+## Last Update: 16-12-2024: Added dataDuration as new form request.
 ###############################################################################################################
  -->
 
@@ -68,7 +69,7 @@
   </div>
 
 
-      <div class="panel" style =  "height: 150px; background: LightGray;">
+      <div class="panel" style =  "height: 170px; background: LightGray;">
         <!-- OPEN SELECT FILE DIALOG BOX-->
         <form id="bp" action="/" method="post" enctype="multipart/form-data">
           <br/>
@@ -87,18 +88,35 @@
           <input type="text" id="refDBP" name="referenceDBP" placeholder="80" >
           
           <br/>
-          <label for="hr">Heart Rate:</label>
-          <input type="text" id="hr" name="heartRate" placeholder="60" >
+          <label for="pr">Pulse Rate:</label>
+          <input type="text" id="pr" name="pulseRate" placeholder="60" >
+
+          <label for="sqi">SQI Info:</label>
+          <input type="text" id="sqi" name="sqiInfo" placeholder="1" >
           
           <label for="sex">Gender:</label>
           <input type="text" id="sex" name="gender" placeholder="M" >
-    
+
+          <br/>
+          <label for="bpLogic">BP Correction Logic:</label>
+          <input type="text" id="bpLogic" name="bp_Logic" placeholder="1" >
+
+          <label for="dir">Direction:</label>
+          <input type="text" id="dir" name="direct" placeholder="1" >
+
+          <label for="timeD">Duration:</label>
+          <input type="text" id="timeD" name="duration" placeholder="20" >
+
+          <br/>
+          
           <label for="modelSelect">Select A Model:</label>
           <select name="modelSelect" id="modelSelect">
             <option value="B">Base Model</option>
             <option value="F">Fine Tune</option>
           </select>
         </form>
+      </div>
+      <div div class="panel" style =  "height: 40px; background: MediumSeaGreen;">
         <br/>
         <!-- SUBMIT AND COMPUTE CVD -->
         <button id="Submit" onclick="process()">Submit and Compute</button>
@@ -155,9 +173,13 @@
     formData.append("samplingF",sampFreq.value)
     formData.append("referenceSBP",refSBP.value)
     formData.append("referenceDBP",refDBP.value)
-    formData.append("heartRate",hr.value)
+    formData.append("pulseRate",pr.value)
     formData.append("gender",sex.value)
     formData.append("modelSelect",modelSelect.value);
+    formData.append("sqiInfo",sqi.value);
+    formData.append("bp_Logic",bpLogic.value);
+    formData.append("direct",dir.value);
+    formData.append("duration",timeD.value)
 
     console.log(document.getElementById("fileupload").value);
     await fetch('http://127.0.0.1:5000/', {
