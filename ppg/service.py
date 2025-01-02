@@ -1211,6 +1211,7 @@ def create_patient_measurement():
 			"stitchflag":input_json['stitchflag'],
 			"questions":input_json['questions'],
 			"recordingstarttime":input_json['recordingstarttime'],
+			"recordingduration":input_json['recordingduration'],
 			"rawledfile":input_json['rawledfile']
 			}
 
@@ -1326,6 +1327,9 @@ def update_patient_measurement():
 				if "recordingstarttime" not in input_json:
 					input_json['recordingstarttime']=""
 
+				if "recordingduration" not in input_json:
+					input_json['recordingduration']=""
+
 				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'] , "bp_dia":input_json['bp_dia'] ,"bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'],"posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"refbp":input_json['refbp'],"corrected_bp":input_json['corrected_bp'],"gtbp":input_json['gtbp'],"estimated_bp":input_json['estimated_bp'],
 			"sqstatus": input_json['sqstatus'],
 			"refbpsys": input_json['refbpsys'],
@@ -1346,6 +1350,7 @@ def update_patient_measurement():
 			"stitchflag":input_json['stitchflag'],
 			"questions":input_json['questions'],
 			"recordingstarttime":input_json['recordingstarttime'],
+			"recordingduration":input_json['recordingduration'],
 			"rawledfile":input_json['rawledfile']
 			}
 
