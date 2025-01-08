@@ -2215,7 +2215,10 @@ def patient_measurement_data(from_date,to_date,uhid):
 					i["recordingstarttime"]=""
 
 				if "recordingendtime" not in i:
-					i["recordingendtime"]=i["created_at"]
+					formatted_time = i["created_at"].strftime("%d-%m-%YT%I:%M:%S.") + str(i["created_at"].microsecond)[:3] + i["created_at"].strftime(" %p").lower()
+					i["recordingendtime"]=str(formatted_time)
+
+				
 		except:
 			pass
 		try:
