@@ -694,6 +694,7 @@ def update_patient_measurement(input_data):
 			"questions":input_data['questions'],
 			"recordingstarttime":input_data['recordingstarttime'],
 			"recordingduration":input_data['recordingduration'],
+			"recordingendtime":input_data['recordingendtime'],
 			"rawledfile":input_data['rawledfile'],}}
 
 	result = collection.update_one(search_query,newValues)
