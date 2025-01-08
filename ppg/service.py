@@ -2170,6 +2170,18 @@ def get_patient_measurement_report():
 		return jsonify({"success":0,"message":"unable to get"})
 
 #get_patient measurement data report 
+@service_url.route("/get/patient/last/measurement/", methods=['GET'])
+@account
+def get_patient_last_measurement_report():
+	try:
+		uhid=request.args.get('uhid',None)
+		patient_data=database.get_patient_last_measurement(uhid)
+		return jsonify({"success":1,"message":patient_data})
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to get"})
+
+#get_patient measurement data report 
 @service_url.route("/get/patient/measurement/report/trail", methods=['GET'])
 # @account
 def get_patient_measurement_report_trail():

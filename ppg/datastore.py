@@ -642,6 +642,18 @@ def get_patient_measurement(uhid):
 
 	return 'success'
 
+def get_patient_last_measurement(uhid):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_measurement'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"uhid":uhid, "is_active":True}
+	profile_data = collection.find(search_query,{'_id':0}).sort("visitid", -1).limit(1)
+	arr_data = list(profile_data)
+
+	return arr_data
+
 def get_patient_measurement_report(from_date, to_date, uhid):
 	dbname = 'ppg'
 	collection_name = 'ppg_patient_measurement'
