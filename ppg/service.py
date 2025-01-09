@@ -2170,7 +2170,7 @@ def get_patient_measurement_report():
 		return jsonify({"success":0,"message":"unable to get"})
 
 #get_patient measurement data report 
-@service_url.route("/get/patient/last/measurement/", methods=['GET'])
+@service_url.route("/get/patient/last/measurement", methods=['GET'])
 @account
 def get_patient_last_measurement_report():
 	try:
