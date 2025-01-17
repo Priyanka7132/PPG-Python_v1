@@ -2171,7 +2171,7 @@ def get_patient_measurement_report():
 
 #get_patient measurement data report 
 @service_url.route("/get/patient/last/measurement", methods=['GET'])
-@account
+# @account
 def get_patient_last_measurement_report():
 	try:
 		uhid=request.args.get('uhid',None)

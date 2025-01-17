@@ -649,9 +649,19 @@ def get_patient_last_measurement(uhid):
 	collection = db[collection_name]
 
 	search_query = {"uhid":uhid, "is_active":True}
-	profile_data = collection.find(search_query,{'_id':0}).sort("visitid", -1).limit(1)
+	# profile_data = collection.find(search_query,{'_id':0}).sort("visitid", -1).limit(1)
+	profile_data = collection.find(search_query,{'_id':0})
 	arr_data = list(profile_data)
 
+	if not arr_data:
+		return None
+
+	visit_ids = [int(item['visitid']) for item in arr_data]
+	max_visit_id = max(visit_ids)
+
+	search_query_2 = {"uhid":uhid,"visitid":max_visit_id, "is_active":True}
+	profile_data = collection.find(search_query_2,{'_id':0})
+	arr_data = list(profile_data)
 	return arr_data
 
 def get_patient_measurement_report(from_date, to_date, uhid):
