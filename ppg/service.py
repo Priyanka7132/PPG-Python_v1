@@ -2226,7 +2226,7 @@ def patient_measurement_data(from_date,to_date,uhid):
 				if "recordingstarttime" not in i:
 					i["recordingstarttime"]=""
 
-				if "recordingendtime" not in i:
+				if "recordingendtime" not in i or i["recordingendtime"]=="":
 					formatted_time = i["created_at"].strftime("%d-%m-%YT%I:%M:%S.") + str(i["created_at"].microsecond)[:3] + i["created_at"].strftime(" %p").lower()
 					i["recordingendtime"]=str(formatted_time)
 
@@ -2241,6 +2241,9 @@ def patient_measurement_data(from_date,to_date,uhid):
 
 		try:
 			health_record=get_patienthealth_record(uhid)
+			if health_record[0]['health_status']=='Select Health Status':
+				health_record[0]['health_status']=""
+
 			patient_data['health_record']=health_record[0]
 		except Exception as e:
 			print("e:",e)
