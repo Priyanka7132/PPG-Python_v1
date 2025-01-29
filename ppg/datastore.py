@@ -296,6 +296,8 @@ def get_patient_healthrecord(uhid):
 	
 	arr_data = []
 	for x in profile_data:
+		if 'observation_per_visit' not in x:
+			x['observation_per_visit']=3
 		arr_data.append(x)
 
 	return arr_data
@@ -309,7 +311,7 @@ def update_patient_healthrecord(input_data):
 	collection = db[collection_name]
 
 	search_query = {"uhid":input_data['uhid'] }
-	newValues = {"$set": {"health_status":input_data['health_status'],'medical_history':input_data['medical_history'],"consent_obtained":input_data['consent_obtained'],"calibration_needed":input_data['calibration_needed'],'calibration_protocol':input_data['calibration_protocol'],"chief_complaint":input_data['chief_complaint'] }}
+	newValues = {"$set": {"health_status":input_data['health_status'],'medical_history':input_data['medical_history'],"consent_obtained":input_data['consent_obtained'],"calibration_needed":input_data['calibration_needed'],'calibration_protocol':input_data['calibration_protocol'],"observation_per_visit":input_data['observation_per_visit'],"chief_complaint":input_data['chief_complaint'] }}
 
 	result = collection.update_one(search_query,newValues)
 
@@ -857,6 +859,8 @@ def get_calibrationprotocol(query_type,user_name,calibration_id):
 
 	final_result = []
 	for i in result:
+		if 'observation_per_visit' not in i:
+				i['observation_per_visit']=3
 		final_result.append(i)
 
 	return final_result
@@ -961,6 +965,8 @@ def get_adminprotocol(query_type,user_name,calibration_id):
 
 	final_result = []
 	for i in result:
+		if 'observation_per_visit' not in i:
+			i['observation_per_visit']=3
 		final_result.append(i)
 
 	return final_result
@@ -973,7 +979,7 @@ def update_adminprotocol(input_data):
 
 	search_query = {"id":input_data['id'],"user_name":input_data['user_name'] }
 
-	newValues = {"$set": {"modified_at":input_data['modified_at'],"calibration_protocol_name":input_data['calibration_protocol_name'],"calibration":input_data['calibration']}}
+	newValues = {"$set": {"modified_at":input_data['modified_at'],"calibration_protocol_name":input_data['calibration_protocol_name'],"calibration":input_data['calibration'],"observation_per_visit":input_data['observation_per_visit']}}
 
 	result = collection.update_one(search_query,newValues)
 

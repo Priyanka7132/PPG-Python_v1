@@ -102,7 +102,10 @@ def create_patient_profile():
 			if 'chief_complaint' not in input_json:
 				input_json['chief_complaint']=""
 
-			input_data2={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time,"patient_profile_id":input_data['id'], "uhid":input_json['uhid'], "health_status":input_json['health_status'],'medical_history':input_json['medical_history'],"consent_obtained":input_json['consent_obtained'],"calibration_needed":input_json['calibration_needed'],'calibration_protocol':input_json['calibration_protocol'],"chief_complaint":input_json['chief_complaint'],"is_active":True,"notes":input_json['notes']}
+			if 'observation_per_visit' not in input_json:
+				input_json['observation_per_visit']=3
+
+			input_data2={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time,"patient_profile_id":input_data['id'], "uhid":input_json['uhid'], "health_status":input_json['health_status'],'medical_history':input_json['medical_history'],"consent_obtained":input_json['consent_obtained'],"calibration_needed":input_json['calibration_needed'],'calibration_protocol':input_json['calibration_protocol'],"observation_per_visit":input_json["observation_per_visit"],"chief_complaint":input_json['chief_complaint'],"is_active":True,"notes":input_json['notes']}
 			create_health_data=database.create_patient_healthrecord(input_data2)
 
 
@@ -248,8 +251,10 @@ def get_patient_profile():
 		try:
 			health_record=get_patienthealth_record(uhid)
 			get_profile[0]['health_record']=health_record[0]
+			get_profile[0]['observation_per_visit']=health_record[0]['get_patienthealth_record']
 		except Exception as e:
 			get_profile[0]['health_record']={}
+			get_profile[0]['observation_per_visit']=3
 
 		try:
 			site_details=database.get_patient_sitedetails(get_profile[0]['id'])
@@ -317,8 +322,10 @@ def get_patient_name_search():
 			try:
 				health_record=get_patienthealth_record(uhid)
 				i['health_record']=health_record[0]
+				get_profile[0]['observation_per_visit']=health_record[0]['get_patienthealth_record']
 			except Exception as e:
 				i['health_record']={}
+				get_profile[0]['observation_per_visit']=3
 
 			try:
 				site_details=database.get_patient_sitedetails(i['id'])
@@ -405,6 +412,9 @@ def update_patient_health_record():
 		if 'notes' not in input_json:
 			input_json['notes']=""
 
+		if 'observation_per_visit' not in input_json:
+			input_json['observation_per_visit']=3
+			
 		try:
 			url = PPG_COMPUTE_SERVER+'/update/patient/health/record'
 			headers = {
@@ -419,7 +429,7 @@ def update_patient_health_record():
 			#return jsonify({"success":0,"message":"unable to updae"})
 
 		if database.check_patient_healthrecord(input_json['uhid']) == 1:
-			input_data={"modified_at":current_time, "uhid":input_json['uhid'], "health_status":input_json['health_status'],'medical_history':input_json['medical_history'],"consent_obtained":input_json['consent_obtained'],"calibration_needed":input_json['calibration_needed'],'calibration_protocol':input_json['calibration_protocol'],"chief_complaint":input_json['chief_complaint'],"notes":input_json['notes']}
+			input_data={"modified_at":current_time, "uhid":input_json['uhid'], "health_status":input_json['health_status'],'medical_history':input_json['medical_history'],"consent_obtained":input_json['consent_obtained'],"calibration_needed":input_json['calibration_needed'],'calibration_protocol':input_json['calibration_protocol'],'observation_per_visit':input_json['observation_per_visit'],"chief_complaint":input_json['chief_complaint'],"notes":input_json['notes']}
 			update_data=database.update_patient_healthrecord(input_data)
 		else:
 			return jsonify({"success":0,"message":"record not exist"})
@@ -1736,6 +1746,8 @@ def create_calibration_protocol():
 		get_profile=database.get_operator_demographics(input_data['user_name'],None)
 
 		if len(get_profile) != 0:
+			if 'observation_per_visit' not in input_data:
+				input_data['observation_per_visit']=3
 			create_data=database.create_calibrationprotocol(input_data)
 			return jsonify({"success":1,"message":"created successfully"})
 		else:
@@ -1760,6 +1772,8 @@ def create_calibration_protocol_trail():
 		get_profile=database.get_operator_demographics(input_json['user_name'],None)
 
 		if len(get_profile) != 0:
+			if 'observation_per_visit' not in input_json:
+				input_json['observation_per_visit']=3
 			create_data=database.create_calibrationprotocol(input_json)
 			return jsonify({"success":1,"message":"created successfully"})
 		else:
@@ -1823,6 +1837,8 @@ def update_calibration_protocol():
 		get_profile = database.get_operator_demographics(input_json['user_name'], None)
 		if len(get_profile) != 0:
 			input_json.update({"modified_at": datetime.now()})
+			if 'observation_per_visit' not in input_json:
+				input_json['observation_per_visit']=3
 
 			if database.check_calibrationprotocol(input_json['user_name'], input_json['id']) == 1:
 				update_data = database.update_calibrationprotocol(input_json)
@@ -1866,6 +1882,8 @@ def update_calibration_protocol_trail():
 			input_json.update({"modified_at": datetime.now()})
 
 			if database.check_calibrationprotocol(input_json['user_name'], input_json['id']) == 1:
+				if 'observation_per_visit' not in input_json:
+					input_json['observation_per_visit']=3
 				update_data = database.update_calibrationprotocol(input_json)
 				return jsonify({"success": 1, "message": "updated successfully"})
 			else:
@@ -2017,6 +2035,10 @@ def create_admin_protocol():
 		get_profile=database.get_operator_demographics(input_data['user_name'],None)
 
 		if len(get_profile) != 0:
+			
+			if 'observation_per_visit' not in input_data:
+				input_data['observation_per_visit']=3
+
 			create_data=database.create_adminprotocol(input_data)
 			return jsonify({"success":1,"message":"created successfully"})
 		else:
@@ -2039,6 +2061,10 @@ def create_admin_protocol_trail():
 
 		input_data = {"id":input_json['id'],"created_at":datetime.now(), "modified_at":datetime.now()}
 		input_data.update(input_json)
+
+		if 'observation_per_visit' not in input_data:
+			input_data['observation_per_visit']=3
+
 		get_profile=database.get_operator_demographics(input_data['user_name'],None)
 
 		if len(get_profile) != 0:
@@ -2082,6 +2108,9 @@ def update_admin_protocol():
 		if len(get_profile) != 0:
 			input_json.update({"modified_at": datetime.now()})
 
+			if 'observation_per_visit' not in input_json:
+				input_json['observation_per_visit']=3
+
 			if database.check_adminprotocol(input_json['user_name'], input_json['id']) == 1:
 				update_data = database.update_adminprotocol(input_json)
 				return jsonify({"success": 1, "message": "updated successfully"})
@@ -2108,6 +2137,9 @@ def update_admin_protocol_trail():
 		get_profile = database.get_operator_demographics(input_json['user_name'], None)
 		if len(get_profile) != 0:
 			input_json.update({"modified_at": datetime.now()})
+
+			if 'observation_per_visit' not in input_json:
+				input_json['observation_per_visit']=3
 
 			if database.check_adminprotocol(input_json['user_name'], input_json['id']) == 1:
 				update_data = database.update_adminprotocol(input_json)
