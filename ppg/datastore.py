@@ -3,6 +3,8 @@ from pymongo.mongo_client import MongoClient
 import urllib.request
 import urllib.parse
 from pymongo.server_api import ServerApi
+from datetime import datetime
+from collections import Counter
 #config for the Mongodb
 # client = MongoClient("mongodb://localhost:27017/")
 # client = MongoClient("mongodb://64.227.138.214:27017/") #production digitalocean
@@ -291,7 +293,6 @@ def get_patient_healthrecord(uhid):
 	collection = db[collection_name]
 
 	search_query = {"uhid":uhid, "is_active":True}
-	print("search_query:",search_query)
 	profile_data = collection.find(search_query,{'_id':0})
 	
 	arr_data = []
@@ -693,6 +694,105 @@ def get_measurement_patient_list(from_date, to_date):
 	collection = db[collection_name]
 	list_data =  collection.distinct("uhid", {"measured_date": {"$gte": from_date, "$lte": to_date}})
 	return list_data
+
+def get_registered_patient_list(from_date, to_date):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_demographics'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	if isinstance(from_date, str):
+		from_date = datetime.strptime(from_date, "%Y-%m-%d")
+	if isinstance(to_date, str):
+		to_date = datetime.strptime(to_date, "%Y-%m-%d")
+
+	from_date1 = from_date.replace(hour=0, minute=0, second=0)
+	to_date1 = to_date.replace(hour=23, minute=59, second=59)
+
+	list_data =  collection.distinct("uhid", {"created_at": {"$gte": from_date, "$lte": to_date}})
+	return list_data
+
+def get_measurement_date_list(uhid,from_date, to_date):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_measurement'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	if isinstance(from_date, str):
+		from_date = datetime.strptime(from_date, "%Y-%m-%d")
+	if isinstance(to_date, str):
+		to_date = datetime.strptime(to_date, "%Y-%m-%d")
+
+	from_date1 = from_date.replace(hour=0, minute=0, second=0)
+	to_date1 = to_date.replace(hour=23, minute=59, second=59)
+
+	list_data =  collection.find({"uhid": uhid})	
+	total_dump = list(list_data)
+
+
+	list_data_count=len(list(list_data))
+	temp_date = []
+	for i in list_data:
+		date_str = i['created_at'].strftime('%Y-%m-%d')
+		if date_str not in temp_date:
+			temp_date.append(date_str)
+
+	completed_patient=False
+
+	dates = [entry["created_at"].strftime('%Y-%m-%d') for entry in total_dump]
+	date_counts = Counter(dates)
+	result = [{"date": date, "count": count} for date, count in date_counts.items()]
+
+	#unique_measurement_status == True: #completed all count -- completed_patient true
+	#unique_measurement_status == False: #completed half and followup needed -- completed_patient false
+
+	# each visit has 3 record if total is 6 then it completed, else it should comes under followup needed eg. for consicutive days of 2,2,2, not completed
+	# first visit alone has 6 record if total is 6  -- followup needed
+
+	if len(temp_date) == 1: #same date
+		get_visit_count = int(get_patient_healthrecord(uhid)[0]['observation_per_visit'])
+
+		# if list_data_count >= (get_visit_count*2):
+		# 	completed_patient=False
+		# elif list_data_count == (get_visit_count):
+		# 	completed_patient=True
+		# else:
+			# completed_patient=False
+
+		completed_patient=False
+		
+	else: #different date
+		get_visit_count = int(get_patient_healthrecord(uhid)[0]['observation_per_visit'])		
+		for i in result:
+			if int(i['count']) >= get_visit_count:
+				completed_patient=True
+			else:
+				completed_patient=False
+				break
+
+	list_data_count = len(total_dump)
+
+	return completed_patient,list_data_count
+
+def get_total_measurement_data(from_date, to_date):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_measurement'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	if isinstance(from_date, str):
+		from_date = datetime.strptime(from_date, "%Y-%m-%d")
+	if isinstance(to_date, str):
+		to_date = datetime.strptime(to_date, "%Y-%m-%d")
+
+	from_date = from_date.replace(hour=0, minute=0, second=0)
+	to_date = to_date.replace(hour=23, minute=59, second=59)
+	
+	search_query = {"created_at": {"$gte": from_date, "$lte": to_date}}
+	list_data = collection.find(search_query, {'_id': 0})
+	result = list(list_data)
+
+	return result
 
 def update_patient_measurement(input_data):
 	db_name = 'ppg'
@@ -1141,3 +1241,34 @@ def get_encrtpted_data(input_data):
 		final_result.append(i)
 
 	return final_result
+
+
+
+def create_logs_data(input_data):
+	dbname = 'ppg'
+	collection_name = 'fluentd_logs'
+	db = client[dbname]
+	collection = db[collection_name]
+	logs = collection.insert_one(input_data)
+	return logs
+
+
+def get_logs_dupmdata(input_data):
+	dbname = 'ppg'
+	collection_name = 'fluentd_logs'
+	db = client[dbname]
+	collection = db[collection_name]
+	logs = collection.find()  # Retrieve logs from MongoDB
+
+	return logs
+
+
+
+def get_logs_data(input_data):
+	dbname = 'ppg'
+	collection_name = 'fluentd_logs'
+	db = client[dbname]
+	collection = db[collection_name]
+	logs = collection.find()  # Retrieve logs from MongoDB
+
+	return logs

@@ -1627,7 +1627,20 @@ def upload_ppg_csv_file():
 				save_path = '/home/PPG-Python/ppg_files/csv/' + file.filename
 				
 				file.save(save_path)
-				return jsonify({"success":1,"message":"file uploaded successfully","filename":str(file.filename)})
+
+			file_size = file.tell()
+			try:
+				url = PPG_COMPUTE_SERVER + "/upload/ppg/csv/file/trail"
+
+				# Open the saved file in binary mode and send it
+				with open(save_path, 'rb') as f:
+					files = {'file': (file.filename, f, 'application/octet-stream')}
+					response = requests.post(url, files=files)
+					print("Response:", response.content)
+			except Exception as e:
+				print("Error:", e)
+
+		return jsonify({"success":1,"message":"file uploaded successfully","filename":str(file.filename)})
 
 	except Exception as e:
 		print("ee:",e)
@@ -2194,11 +2207,12 @@ def get_patient_measurement_report():
 			if 'measurement' in i:
 				for j in i['measurement']:
 					if 'devicedetails' in j:
-						j['devicedetails']=json.loads(j['devicedetails'])
+						if type(j['devicedetails']) != dict:
+							j['devicedetails']=json.loads(j['devicedetails'])
 
 		return jsonify({"success":1,"message":final_data})
 	except Exception as e:
-		print("e5:",e)
+		print("e15:",e)
 		return jsonify({"success":0,"message":"unable to get"})
 
 #get_patient measurement data report 
@@ -2238,11 +2252,12 @@ def get_patient_measurement_report_trail():
 			if 'measurement' in i:
 				for j in i['measurement']:
 					if 'devicedetails' in j:
-						j['devicedetails']=json.loads(j['devicedetails'])
+						if type(j['devicedetails']) != dict:
+							j['devicedetails']=json.loads(j['devicedetails'])
 
 		return jsonify({"success":1,"message":final_data})
 	except Exception as e:
-		print("e5:",e)
+		print("e51:",e)
 		return jsonify({"success":0,"message":"unable to get"})
 
 def patient_measurement_data(from_date,to_date,uhid):
@@ -2262,7 +2277,25 @@ def patient_measurement_data(from_date,to_date,uhid):
 					formatted_time = i["created_at"].strftime("%d-%m-%YT%I:%M:%S.") + str(i["created_at"].microsecond)[:3] + i["created_at"].strftime(" %p").lower()
 					i["recordingendtime"]=str(formatted_time)
 
-				
+				try:
+					new_data_to_add = []
+					if 'devicedetails' in i or 'estimatedres' in i or 'gtbp' in i or 'refbp' in i:
+						new_data = {}
+						if type(i['devicedetails'])==str:
+							i['devicedetails'] = json.loads(i['devicedetails'])
+
+						for key,value in i.items():
+							if isinstance(value,dict):
+								for key1,value1 in value.items():
+									new_data = {key1:value1}
+									new_data_to_add.append(new_data)
+
+						for new_data in new_data_to_add:
+							i.update(new_data)
+
+				except Exception as e:
+					print("measurement err:",e)
+
 		except:
 			pass
 		try:
@@ -2277,9 +2310,17 @@ def patient_measurement_data(from_date,to_date,uhid):
 				health_record[0]['health_status']=""
 
 			patient_data['health_record']=health_record[0]
+			patient_data.update(health_record[0])
 		except Exception as e:
 			print("e:",e)
 			patient_data['health_record']={}
+
+		try:
+			vital_data = database.get_patient_vitals(uhid)[0]
+			# Flattening vital_details
+			patient_data.update(vital_data)
+		except Exception as e:
+			print("Error fetching vitals:", e)
 
 		try:
 			# uhid =encrypt_raw_data(uhid) #uhid encryption
@@ -2346,6 +2387,127 @@ def patient_measurement_data(from_date,to_date,uhid):
 	except Exception as e:
 		print("e5:",e)
 		return {}
+
+#execution_summary_report
+@service_url.route("/execution/summary/report", methods=['GET'])
+# @account
+def execution_summary_report():
+	try:
+		from_date=request.args.get('from_date',None)
+		to_date=request.args.get('to_date',None)
+		compute_server=request.args.get('compute_server',0)
+
+		if from_date== None:
+			from_date = '2021-01-01'
+
+		if to_date== None:
+			to_date = str(datetime.now().date())
+
+		get_patient=database.get_registered_patient_list(from_date,to_date)#get list of measured patient uhid for selected date
+
+		from_date1 = datetime.strptime(from_date, "%Y-%m-%d")
+		to_date1 = datetime.strptime(to_date, "%Y-%m-%d")
+
+		total_measured_episodes = database.get_total_measurement_data(from_date1, to_date1)
+
+		total_male=0
+		total_female=0
+		total_patient=0
+
+		total_measured_episodes_count = 0#len(total_measured_episodes)0
+
+		completed_measurement_count = 0
+		incompleted_measurement_count = 0
+
+		prehypertension = 0
+		prehypertension_male = 0
+		prehypertension_female = 0
+		
+		hypertension_stage1 = 0	
+		hypertension_stage1_male = 0
+		hypertension_stage1_female = 0
+		
+		hypertension_stage2 = 0
+		hypertension_stage2_male = 0
+		hypertension_stage2_female = 0
+
+		normal = 0
+		normal_male = 0
+		normal_female = 0
+
+		for uhid in get_patient:
+			if compute_server == 0:
+				if not uhid.startswith("NH"):
+					continue
+
+			measurement_data = database.get_measurement_date_list(uhid,from_date1, to_date1)
+			subject_measurement_status = measurement_data[0]
+			total_measured_episodes_count += measurement_data[1]
+			patient_gender  = database.get_patient_demographics(uhid,None,None,None)
+			if len(patient_gender)==0:
+				continue
+			patient_gender = patient_gender[0]
+			patient_gender = patient_gender['gender']
+
+			if patient_gender.lower() == 'male':
+				total_male +=1
+			else:
+				total_female +=1
+
+			if subject_measurement_status == True: #completed all count
+				completed_measurement_count += 1
+			else: #completed half and followup needed
+				incompleted_measurement_count += 1
+
+			total_patient+=1
+
+			get_health_data = database.get_patient_healthrecord(uhid)
+			get_health_status = get_health_data[0]['health_status']
+
+			if get_health_status == 'Prehypertension':
+				prehypertension += 1
+
+				if patient_gender == 'male':
+					prehypertension_male +=1
+				else:
+					prehypertension_female +=1
+
+			elif get_health_status == 'Stage 1 hypertension':
+				hypertension_stage1 += 1
+				
+				if patient_gender == 'male':
+					hypertension_stage1_male +=1
+				else:
+					hypertension_stage1_female +=1
+				
+
+			elif get_health_status == 'Stage 2 hypertension':
+				hypertension_stage2 += 1
+			
+				if patient_gender == 'male':
+					hypertension_stage2_male +=1
+				else:
+					hypertension_stage2_female +=1
+
+			elif get_health_status == 'Normal':
+				normal += 1
+			
+				if patient_gender == 'male':
+					normal_male +=1
+				else:
+					normal_female +=1
+
+
+			# break
+
+		final_result = {"unique_measurement_count":completed_measurement_count,"repeat_measurement_count":incompleted_measurement_count,"total_episodes_count":total_measured_episodes_count,"total_patients_count":total_patient,"total_male_count":total_male,"total_female_count":total_female,"upcomimg_unique_measurement_count":incompleted_measurement_count,"prehypertension":prehypertension,"hypertension_stage1":hypertension_stage1,"hypertension_stage2":hypertension_stage2,
+		"prehypertension_male":prehypertension_male,"prehypertension_female":prehypertension_female,"hypertension_stage1_male":hypertension_stage1_male,"hypertension_stage1_female":hypertension_stage1_female,"hypertension_stage2_male":hypertension_stage2_male,"hypertension_stage2_female":hypertension_stage2_female,"normal":normal,"normal_male":normal_male,"normal_female":normal_female}
+
+		return jsonify({"success":1,"message":final_result})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to get report"})
 
 #upload ota files
 @service_url.route("/upload/otafiles", methods=['POST'])
@@ -2745,3 +2907,51 @@ def get_sample():
 	except Exception as e:
 		print("e5:",e)
 		return jsonify({"success":0,"message":"unable to get"})
+
+
+@service_url.route('/log', methods=['POST'])
+def create_log():
+	data = request.get_json()
+	if data:
+		log_entry = {
+			'priority': data.get('priority'),
+			'tag': data.get('tag'),
+			'message': data.get('message'),
+			'timestamp': datetime.utcnow()  # Add timestamp for each log
+		}
+
+		# Insert log into MongoDB
+		create_record = database.create_logs_data(log_entry)
+		return jsonify({"message": "Log stored successfully"}), 201
+	else:
+		return jsonify({"message": "Invalid data"}), 400
+
+@service_url.route('/logs/dump', methods=['GET'])
+def get_logs_dump():
+
+	logs = database.get_logs_dupmdata(None)
+	log_list = []
+	for log in logs:
+		log['_id'] = str(log['_id'])  # Convert ObjectId to string for JSON compatibility
+		log_list.append(log)
+	return jsonify(log_list)
+
+
+@service_url.route('/logs', methods=['GET'])
+def get_logs():
+	priority = request.args.get('priority')
+	tag = request.args.get('tag')
+
+	query = {}
+	if priority:
+		query['priority'] = int(priority)
+	if tag:
+		query['tag'] = tag
+
+	logs = database.get_logs_data(query)
+	log_list = []
+
+	for log in logs:
+		log['_id'] = str(log['_id'])
+		log_list.append(log)
+	return jsonify(log_list)
