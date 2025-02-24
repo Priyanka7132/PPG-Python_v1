@@ -705,9 +705,7 @@ def get_registered_patient_list(from_date, to_date):
 		from_date = datetime.strptime(from_date, "%Y-%m-%d")
 	if isinstance(to_date, str):
 		to_date = datetime.strptime(to_date, "%Y-%m-%d")
-
-	from_date1 = from_date.replace(hour=0, minute=0, second=0)
-	to_date1 = to_date.replace(hour=23, minute=59, second=59)
+		to_date = to_date.replace(hour=23, minute=59, second=59)	
 
 	list_data =  collection.distinct("uhid", {"created_at": {"$gte": from_date, "$lte": to_date}})
 	return list_data
@@ -720,11 +718,10 @@ def get_measurement_date_list(uhid,from_date, to_date):
 
 	if isinstance(from_date, str):
 		from_date = datetime.strptime(from_date, "%Y-%m-%d")
+		from_date1 = from_date.replace(hour=0, minute=0, second=0)
 	if isinstance(to_date, str):
 		to_date = datetime.strptime(to_date, "%Y-%m-%d")
-
-	from_date1 = from_date.replace(hour=0, minute=0, second=0)
-	to_date1 = to_date.replace(hour=23, minute=59, second=59)
+		to_date1 = to_date.replace(hour=23, minute=59, second=59)
 
 	list_data =  collection.find({"uhid": uhid})	
 	total_dump = list(list_data)
@@ -749,7 +746,7 @@ def get_measurement_date_list(uhid,from_date, to_date):
 	# each visit has 3 record if total is 6 then it completed, else it should comes under followup needed eg. for consicutive days of 2,2,2, not completed
 	# first visit alone has 6 record if total is 6  -- followup needed
 
-	if len(temp_date) == 1: #same date
+	if len(result) == 1: #same date
 		get_visit_count = int(get_patient_healthrecord(uhid)[0]['observation_per_visit'])
 
 		# if list_data_count >= (get_visit_count*2):

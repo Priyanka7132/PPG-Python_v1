@@ -2197,6 +2197,10 @@ def get_patient_measurement_report():
 			for i in patient_list:
 				if not i.startswith("NH"):
 					continue
+
+				if i.startswith("BH"):
+					continue
+
 				patient_data=patient_measurement_data(from_date,to_date,i)
 				final_data.append(patient_data)
 
@@ -2435,6 +2439,11 @@ def execution_summary_report():
 		normal_male = 0
 		normal_female = 0
 
+		Group_35_45=0
+		Group_46_55=0
+		Group_56_65=0
+		Group_66_75=0
+
 		for uhid in get_patient:
 			if compute_server == 0:
 				if not uhid.startswith("NH"):
@@ -2443,16 +2452,26 @@ def execution_summary_report():
 			measurement_data = database.get_measurement_date_list(uhid,from_date1, to_date1)
 			subject_measurement_status = measurement_data[0]
 			total_measured_episodes_count += measurement_data[1]
-			patient_gender  = database.get_patient_demographics(uhid,None,None,None)
-			if len(patient_gender)==0:
+			patient_data = database.get_patient_demographics(uhid,None,None,None)
+			if len(patient_data)==0:
 				continue
-			patient_gender = patient_gender[0]
-			patient_gender = patient_gender['gender']
+			patient_data = patient_data[0]
+			patient_gender = patient_data['gender']
 
 			if patient_gender.lower() == 'male':
 				total_male +=1
 			else:
 				total_female +=1
+
+
+			if 35 <= int(patient_data['age']) <= 45:
+				Group_35_45 += 1
+			elif 46 <= int(patient_data['age']) <= 55:
+				Group_46_55 += 1
+			elif 56 <= int(patient_data['age']) <= 65:
+				Group_56_65 += 1
+			elif 66 <= int(patient_data['age']) <= 75:
+				Group_66_75 += 1
 
 			if subject_measurement_status == True: #completed all count
 				completed_measurement_count += 1
@@ -2501,7 +2520,7 @@ def execution_summary_report():
 			# break
 
 		final_result = {"unique_measurement_count":completed_measurement_count,"repeat_measurement_count":incompleted_measurement_count,"total_episodes_count":total_measured_episodes_count,"total_patients_count":total_patient,"total_male_count":total_male,"total_female_count":total_female,"upcomimg_unique_measurement_count":incompleted_measurement_count,"prehypertension":prehypertension,"hypertension_stage1":hypertension_stage1,"hypertension_stage2":hypertension_stage2,
-		"prehypertension_male":prehypertension_male,"prehypertension_female":prehypertension_female,"hypertension_stage1_male":hypertension_stage1_male,"hypertension_stage1_female":hypertension_stage1_female,"hypertension_stage2_male":hypertension_stage2_male,"hypertension_stage2_female":hypertension_stage2_female,"normal":normal,"normal_male":normal_male,"normal_female":normal_female}
+		"prehypertension_male":prehypertension_male,"prehypertension_female":prehypertension_female,"hypertension_stage1_male":hypertension_stage1_male,"hypertension_stage1_female":hypertension_stage1_female,"hypertension_stage2_male":hypertension_stage2_male,"hypertension_stage2_female":hypertension_stage2_female,"normal":normal,"normal_male":normal_male,"normal_female":normal_female,"group_35_45":Group_35_45,"group_46_55":Group_46_55,"group_56_65":Group_56_65,"group_66_75":Group_66_75}
 
 		return jsonify({"success":1,"message":final_result})
 
@@ -2686,11 +2705,12 @@ def estimate_patient_clib_bp():
 			data_duration= request.form.get("data_duration",None)
 			de_noise_flag= int(request.form.get("de_noise_flag",0))
 			stitch_flag= int(request.form.get("stitch_flag",0))
+			normalization_technique= int(request.form.get("normalization_technique",1))
 
 			# Set the LD_LIBRARY_PATH environment variable
 			set_library = os.environ['LD_LIBRARY_PATH'] = '/home/PPG-Python/ppg/C-Library/exec/'
 
-			command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.2.1S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag)]
+			command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.3S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag), str(normalization_technique)]
 
 			print("command:",command)
 
