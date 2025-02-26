@@ -769,7 +769,7 @@ def get_measurement_date_list(uhid,from_date, to_date):
 
 	list_data_count = len(total_dump)
 
-	return completed_patient,list_data_count
+	return completed_patient,list_data_count,dates
 
 def get_total_measurement_data(from_date, to_date):
 	dbname = 'ppg'
@@ -1240,6 +1240,14 @@ def get_encrtpted_data(input_data):
 	return final_result
 
 
+
+def get_dulicate_dump():
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_measurement'
+	db = client[dbname]
+	collection = db[collection_name]
+	data = collection.find({'_id':0})  # Retrieve logs from MongoDB
+	return data
 
 def create_logs_data(input_data):
 	dbname = 'ppg'

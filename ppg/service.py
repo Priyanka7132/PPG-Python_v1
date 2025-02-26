@@ -20,6 +20,8 @@ from urllib.parse import unquote
 import requests
 from bson import ObjectId
 from ast import literal_eval
+# from packaging import version
+
 
 service_url = Blueprint('service_url', __name__)
 PPG_COMPUTE_SERVER = 'http://13.233.206.156:5000/service'
@@ -1695,6 +1697,10 @@ def estimate_patient_bp():
 			modelselect= str(request.form.get("modelselect"))
 			testid, extension = os.path.splitext(file.filename)
 
+			# app_version= request.form.get("app_version",'1.0.2.64')
+			# app_version = version.parse(app_version)
+			# version_to_check = version.parse('1.0.2.64')
+
 			# Read Reference SBP and DBP, Gender, HR
 			try:
 				referenceSBP = int(request.form.get("referenceSBP"))
@@ -1733,6 +1739,11 @@ def estimate_patient_bp():
 
 			result = onnx_model.estimateBP(testid, save_path, samplingf, modelselect, referenceSBP, referenceDBP, heartRate, gender, sqiInfo, bpLogicInfo, directionInfo, durationInfo)
 			result = json.loads(result)
+
+			# if app_version <= version_to_check: #old version
+			# 	return jsonify({"success":1,"message":result})
+			# else:
+			# 	pass
 			
 			return jsonify({"success":1,"message":result})
 
@@ -2230,6 +2241,33 @@ def get_patient_last_measurement_report():
 	except Exception as e:
 		print("e5:",e)
 		return jsonify({"success":0,"message":"unable to get"})
+	
+
+#get_patient measurement data report 
+@service_url.route("/get/patient/duplicate/measurement", methods=['GET'])
+# @account
+def get_duplicate_measurement_report():
+	try:
+		final_data=[]
+		patient_data=database.get_dulicate_dump()
+		count=0
+		for i in patient_data:
+			if not i.startswith("NH"):
+					continue
+
+			if i.startswith("BH"):
+				continue
+			if 'recordingstarttime' in i and 'recordingendtime' in i:
+				if i['recordingstarttime']==i['recordingendtime']:
+					del(i['_id'])
+					count+=1
+					
+					final_data.append(i)
+
+		return jsonify({"success":1,"message":list(final_data)})
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to get"})
 
 #get_patient measurement data report 
 @service_url.route("/get/patient/measurement/report/trail", methods=['GET'])
@@ -2444,6 +2482,8 @@ def execution_summary_report():
 		Group_56_65=0
 		Group_66_75=0
 
+		lost_to_followup=0
+
 		for uhid in get_patient:
 			if compute_server == 0:
 				if not uhid.startswith("NH"):
@@ -2453,6 +2493,35 @@ def execution_summary_report():
 			subject_measurement_status = measurement_data[0]
 			total_measured_episodes_count += measurement_data[1]
 			patient_data = database.get_patient_demographics(uhid,None,None,None)
+
+			try:
+				#Condition 1 : Subjects Registered but no data available, Registration is completed one month from the current date.
+				if measurement_data[1] == 0:
+					current_date = datetime.now()
+					check_date = (current_date - patient_data[0]['created_at']).days
+
+					if check_date >= 30:
+						lost_to_followup += 1
+
+				#Condition 2 : Subjects having less than 6 records,  Last PPG record is recorded one month ago from the current date.
+
+				if measurement_data[1] < 6 and measurement_data[1] != 0:
+
+					get_date_data = measurement_data[2]
+					org_date = list(set(get_date_data))
+					org_date = [datetime.strptime(date, "%Y-%m-%d") for date in org_date]
+
+					# Sort in reverse order
+					org_date.sort(reverse=True)
+					last_created = org_date[0]
+					current_date = datetime.now()
+					check_date = (current_date - last_created).days
+
+					if check_date >= 30:
+						lost_to_followup += 1
+			except Exception as e:
+				print("e:",e)
+
 			if len(patient_data)==0:
 				continue
 			patient_data = patient_data[0]
@@ -2520,7 +2589,7 @@ def execution_summary_report():
 			# break
 
 		final_result = {"unique_measurement_count":completed_measurement_count,"repeat_measurement_count":incompleted_measurement_count,"total_episodes_count":total_measured_episodes_count,"total_patients_count":total_patient,"total_male_count":total_male,"total_female_count":total_female,"upcomimg_unique_measurement_count":incompleted_measurement_count,"prehypertension":prehypertension,"hypertension_stage1":hypertension_stage1,"hypertension_stage2":hypertension_stage2,
-		"prehypertension_male":prehypertension_male,"prehypertension_female":prehypertension_female,"hypertension_stage1_male":hypertension_stage1_male,"hypertension_stage1_female":hypertension_stage1_female,"hypertension_stage2_male":hypertension_stage2_male,"hypertension_stage2_female":hypertension_stage2_female,"normal":normal,"normal_male":normal_male,"normal_female":normal_female,"group_35_45":Group_35_45,"group_46_55":Group_46_55,"group_56_65":Group_56_65,"group_66_75":Group_66_75}
+		"prehypertension_male":prehypertension_male,"prehypertension_female":prehypertension_female,"hypertension_stage1_male":hypertension_stage1_male,"hypertension_stage1_female":hypertension_stage1_female,"hypertension_stage2_male":hypertension_stage2_male,"hypertension_stage2_female":hypertension_stage2_female,"normal":normal,"normal_male":normal_male,"normal_female":normal_female,"group_35_45":Group_35_45,"group_46_55":Group_46_55,"group_56_65":Group_56_65,"group_66_75":Group_66_75,"lost_to_followup":lost_to_followup}
 
 		return jsonify({"success":1,"message":final_result})
 
@@ -2705,12 +2774,23 @@ def estimate_patient_clib_bp():
 			data_duration= request.form.get("data_duration",None)
 			de_noise_flag= int(request.form.get("de_noise_flag",0))
 			stitch_flag= int(request.form.get("stitch_flag",0))
-			normalization_technique= int(request.form.get("normalization_technique",1))
+			# app_version= request.form.get("app_version",'1.0.2.64')
+			# app_version = version.parse(app_version)
+			# version_to_check = version.parse('1.0.2.64')
 
 			# Set the LD_LIBRARY_PATH environment variable
 			set_library = os.environ['LD_LIBRARY_PATH'] = '/home/PPG-Python/ppg/C-Library/exec/'
 
-			command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.3S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag), str(normalization_technique)]
+			# if app_version <= version_to_check: #old version
+
+			# 	command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.2S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag)]
+
+			# else: #new version for new clib
+
+			# 	normalization_technique= int(request.form.get("normalization_technique",1))
+			# 	command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.3S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag), str(normalization_technique)]
+
+			command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.2S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag)]
 
 			print("command:",command)
 
