@@ -2482,6 +2482,7 @@ def execution_summary_report():
 		Group_56_65=0
 		Group_66_75=0
 		Group_above_75=0
+		Group_below_35=0
 
 		lost_to_followup=0
 
@@ -2544,6 +2545,9 @@ def execution_summary_report():
 				Group_66_75 += 1
 			elif 75 <= int(patient_data['age']):
 				Group_above_75 += 1
+			elif 35 >= int(patient_data['age']):
+				Group_below_35 += 1
+				
 
 			if subject_measurement_status == True: #completed all count
 				completed_measurement_count += 1
@@ -2592,7 +2596,7 @@ def execution_summary_report():
 			# break
 
 		final_result = {"unique_measurement_count":completed_measurement_count,"repeat_measurement_count":incompleted_measurement_count,"total_episodes_count":total_measured_episodes_count,"total_patients_count":total_patient,"total_male_count":total_male,"total_female_count":total_female,"upcomimg_unique_measurement_count":incompleted_measurement_count,"prehypertension":prehypertension,"hypertension_stage1":hypertension_stage1,"hypertension_stage2":hypertension_stage2,
-		"prehypertension_male":prehypertension_male,"prehypertension_female":prehypertension_female,"hypertension_stage1_male":hypertension_stage1_male,"hypertension_stage1_female":hypertension_stage1_female,"hypertension_stage2_male":hypertension_stage2_male,"hypertension_stage2_female":hypertension_stage2_female,"normal":normal,"normal_male":normal_male,"normal_female":normal_female,"group_35_45":Group_35_45,"group_46_55":Group_46_55,"group_56_65":Group_56_65,"group_66_75":Group_66_75,"lost_to_followup":lost_to_followup,"group_above_75":Group_above_75}
+		"prehypertension_male":prehypertension_male,"prehypertension_female":prehypertension_female,"hypertension_stage1_male":hypertension_stage1_male,"hypertension_stage1_female":hypertension_stage1_female,"hypertension_stage2_male":hypertension_stage2_male,"hypertension_stage2_female":hypertension_stage2_female,"normal":normal,"normal_male":normal_male,"normal_female":normal_female,"group_35_45":Group_35_45,"group_46_55":Group_46_55,"group_56_65":Group_56_65,"group_66_75":Group_66_75,"lost_to_followup":lost_to_followup,"group_above_75":Group_above_75,"group_below_35":Group_below_35}
 
 		return jsonify({"success":1,"message":final_result})
 
