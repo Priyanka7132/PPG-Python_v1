@@ -21,6 +21,7 @@ import requests
 from bson import ObjectId
 from ast import literal_eval
 # from packaging import version
+from dateutil.relativedelta import relativedelta
 
 
 service_url = Blueprint('service_url', __name__)
@@ -2450,7 +2451,7 @@ def execution_summary_report():
 		from_date1 = datetime.strptime(from_date, "%Y-%m-%d")
 		to_date1 = datetime.strptime(to_date, "%Y-%m-%d")
 
-		total_measured_episodes = database.get_total_measurement_data(from_date1, to_date1)
+		# total_measured_episodes = database.get_total_measurement_data(from_date1, to_date1)
 
 		total_male=0
 		total_female=0
@@ -2498,29 +2499,57 @@ def execution_summary_report():
 
 			try:
 				#Condition 1 : Subjects Registered but no data available, Registration is completed one month from the current date.
-				if measurement_data[1] == 0:
+				
+				if subject_measurement_status == False:
 					current_date = datetime.now()
-					check_date = (current_date - patient_data[0]['created_at']).days
+					one_month_ago = current_date - relativedelta(months=1)
+					patient_account_created = patient_data[0]['created_at']
+					date_counts = measurement_data[1]
+					ppg_recods = measurement_data[2]
+					date_grouping = measurement_data[3]
+					# print("uhid : ",uhid,", date_counts:",date_counts)
+					# print("uhid : ",uhid,", ppg_recods:",ppg_recods)
+					# print("uhid : ",uhid,", date_grouping:",date_grouping)
+					
+					if date_counts == 0:
+						if one_month_ago > patient_account_created:
+							lost_to_followup += 1
+						else:
+							incompleted_measurement_count+=1
 
-					if check_date >= 30:
-						lost_to_followup += 1
+					#Condition 2 : Subjects having less than 6 records,  Last PPG record is recorded one month ago from the current date.
 
-				#Condition 2 : Subjects having less than 6 records,  Last PPG record is recorded one month ago from the current date.
+					elif date_counts < 6 and date_counts != 0:
 
-				if measurement_data[1] < 6 and measurement_data[1] != 0:
+						org_date = list(set(ppg_recods))
+						org_date = [datetime.strptime(date, "%Y-%m-%d") for date in org_date]
 
-					get_date_data = measurement_data[2]
-					org_date = list(set(get_date_data))
-					org_date = [datetime.strptime(date, "%Y-%m-%d") for date in org_date]
+						# Sort in reverse order
+						org_date.sort(reverse=True)
+						last_ppg_created = org_date[0]
 
-					# Sort in reverse order
-					org_date.sort(reverse=True)
-					last_created = org_date[0]
-					current_date = datetime.now()
-					check_date = (current_date - last_created).days
+						if one_month_ago > last_ppg_created:
+							lost_to_followup += 1
+						else:
+							incompleted_measurement_count+=1
 
-					if check_date >= 30:
-						lost_to_followup += 1
+					else:
+						#if a subject have more than 2 visit then if they completed atleast each 3 recors for 2 visit it considerd as completed else its incompleted
+						min_2date_count = 0
+						for i in date_grouping:
+							if i['count'] >= 3:
+								min_2date_count+=1
+
+							if min_2date_count <=2 :
+								break
+
+						if min_2date_count==2:
+							completed_measurement_count += 1
+						else:
+							incompleted_measurement_count += 1
+				else:
+					completed_measurement_count += 1
+
 			except Exception as e:
 				print("e:",e)
 
@@ -2549,10 +2578,11 @@ def execution_summary_report():
 				Group_below_35 += 1
 				
 
-			if subject_measurement_status == True: #completed all count
-				completed_measurement_count += 1
-			else: #completed half and followup needed
-				incompleted_measurement_count += 1
+			# if subject_measurement_status == True: #completed all count
+			# 	completed_measurement_count += 1
+			# else: #completed half and followup needed
+			# 	# if date_counts !=0:
+			# 	incompleted_measurement_count += 1
 
 			total_patient+=1
 

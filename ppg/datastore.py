@@ -728,11 +728,6 @@ def get_measurement_date_list(uhid,from_date, to_date):
 
 
 	list_data_count=len(list(list_data))
-	temp_date = []
-	for i in list_data:
-		date_str = i['created_at'].strftime('%Y-%m-%d')
-		if date_str not in temp_date:
-			temp_date.append(date_str)
 
 	completed_patient=False
 
@@ -747,29 +742,25 @@ def get_measurement_date_list(uhid,from_date, to_date):
 	# first visit alone has 6 record if total is 6  -- followup needed
 
 	if len(result) == 1: #same date
-		get_visit_count = int(get_patient_healthrecord(uhid)[0]['observation_per_visit'])
-
-		# if list_data_count >= (get_visit_count*2):
-		# 	completed_patient=False
-		# elif list_data_count == (get_visit_count):
-		# 	completed_patient=True
-		# else:
-			# completed_patient=False
-
 		completed_patient=False
 		
 	else: #different date
-		get_visit_count = int(get_patient_healthrecord(uhid)[0]['observation_per_visit'])		
+		get_visit_count = 3#int(get_patient_healthrecord(uhid)[0]['observation_per_visit'])		
+		min_2date_count = 0
 		for i in result:
 			if int(i['count']) >= get_visit_count:
-				completed_patient=True
+				
+				if min_2date_count <= 2:
+					min_2date_count += 1
+					completed_patient=True
+					break
 			else:
 				completed_patient=False
 				break
 
 	list_data_count = len(total_dump)
 
-	return completed_patient,list_data_count,dates
+	return completed_patient,list_data_count,dates,result
 
 def get_total_measurement_data(from_date, to_date):
 	dbname = 'ppg'
