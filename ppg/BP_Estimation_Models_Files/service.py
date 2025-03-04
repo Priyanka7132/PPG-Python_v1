@@ -1,0 +1,1613 @@
+from flask import Flask,request,jsonify,send_file,Response
+from flask import Blueprint
+from ppg import datastore as database
+import uuid
+from datetime import datetime,timedelta
+import hashlib
+import base64
+import secrets
+import binascii
+from functools import wraps
+import json
+from ppg.BP_Estimation_Models_Files import main as onnx_model
+import os
+import subprocess
+
+service_url = Blueprint('service_url', __name__)
+
+@service_url.route("/")
+def home():
+	return "Successfully runnig!"
+
+#function to validate request
+def account(param):
+	@wraps(param)
+	def account(*args, **kwargs):
+		if validate_bearer_token(request):
+			return validate_bearer_token(request)
+		else:
+			pass
+		return param(*args, **kwargs)
+
+	return account
+
+#create_patient_profile
+@service_url.route("/create/patient/profile", methods=['POST'])
+@account
+def create_patient_profile():
+	try:
+		input_json = request.get_json(force=True)
+		current_time = datetime.now()
+
+		if 'user_name' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'user_name is missing'})
+
+		if 'phone_number' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'phone_number is missing'})
+
+		check_profile=database.check_patient_demographics(input_json['uhid'],input_json['phone_number'])
+
+		if check_profile == 0:
+
+			# try:
+			# 	new_mr=generate_mr_number()
+			# except Exception as e:
+			# 	new_mr=None
+			# 	print("mr issue:",e)
+
+			if len(input_json['mr_number'])!=0:
+
+				check_mr = database.check_patient_mr((input_json['mr_number']).upper())
+				if check_mr == 1:
+					return jsonify({'success' : 0, 'message' : 'mr_number already exist'})
+				else:
+					new_mr = (input_json['mr_number']).upper()
+			else:
+				new_mr = (input_json['mr_number'])
+
+
+			input_data={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "uhid": input_json['uhid'],"gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age":input_json['age'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"mr_number":new_mr,"is_active":True}
+
+
+			create_data=database.create_patient_demographics(input_data)
+
+			input_data2={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time,"patient_profile_id":input_data['id'], "uhid":input_json['uhid'], "health_status":input_json['health_status'],'medical_history':input_json['medical_history'],"consent_obtained":input_json['consent_obtained'],"calibration_needed":input_json['calibration_needed'],'calibration_protocol':input_json['calibration_protocol'],"is_active":True}
+			create_health_data=database.create_patient_healthrecord(input_data2)
+
+
+			input_data3={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time,"patient_profile_id":input_data['id'],"operator_name":input_json['operator_name'], "device_details":input_json['device_details'], "device_address":input_json['device_address'], "device_brand":input_json['device_brand'],"site_name":input_json['site_name'],"is_active":True}
+			if database.check_patient_sitedetails(input_data['id'])==0:
+				create_site_data=database.create_patient_sitedetails(input_data3)
+
+			return jsonify({"success":1,"message":"created successfully"})
+		else:
+			return jsonify({"success":0,"message":"profile already exist for this uhid"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to create"})
+
+def generate_mr_number():
+	try:
+		last_mr = database.last_patient_mr()
+		if last_mr == None:
+			new_mr_number = 'MR1'
+		else:
+			last_mr_number = int(last_mr[2:])
+			new_mr_number = 'MR'+str(last_mr_number+1)
+		check_mr = database.check_patient_mr(new_mr_number)
+		if check_mr == 1:
+			new_mr_status=0
+			while(new_mr_status==0):
+				current_mr_number = int(new_mr_number[2:])
+				new_mr_number = 'MR'+str(current_mr_number+1)
+				check_mr = database.check_patient_mr(new_mr_number)
+				if check_mr == 1:
+					continue
+				else:
+					new_mr_status=1
+					break
+		else:
+			pass
+		return new_mr_number
+	except Exception as e:
+		print("eeee:",e)
+		return None
+
+#get_patient_profile
+@service_url.route("/get/patient/profile", methods=['GET'])
+@account
+def get_patient_profile():
+	try:
+		uhid=request.args.get('uhid',None)
+		phone_number=request.args.get('phone_number',None)
+		mr_number=request.args.get('mr_number',None)
+		get_profile=database.get_patient_demographics(uhid,phone_number,mr_number)
+		uhid=get_profile[0]['uhid']
+
+		try:
+			uhid=get_profile[0]['uhid']
+			health_data=get_patienthealth_record(uhid)
+			get_profile[0]['health_status']=health_data[0]['health_status']
+		except Exception as e:
+			print("e:",e)
+			get_profile[0]['health_status']=""
+			pass
+
+		try:
+			vital_data = database.get_patient_vitals(uhid)[0]
+			get_profile[0]['vital_details'] = vital_data
+		except Exception as e:
+			get_profile[0]['vital_details']={}
+
+		try:
+			health_record=get_patienthealth_record(uhid)
+			get_profile[0]['health_record']=health_record[0]
+		except Exception as e:
+			get_profile[0]['health_record']={}
+
+		try:
+			site_details=database.get_patient_sitedetails(get_profile[0]['id'])
+			get_profile[0]['operator_name']=site_details[0]['operator_name']
+			get_profile[0]['device_details']=site_details[0]['device_details']
+			get_profile[0]['device_address']=site_details[0]['device_address']
+			get_profile[0]['device_brand']=site_details[0]['device_brand']
+			get_profile[0]['site_name']=site_details[0]['site_name']
+		except Exception as e:
+			print("e:",e)
+			pass
+
+		try:
+			get_profile[0]['calibration_overall_status']=getpatient_calibration(uhid)[0]['calibration_overall_status']
+		except Exception as e:
+			print("e:",e)
+			get_profile[0]['calibration_overall_status']=False
+			pass
+
+		return jsonify({"success":1,"message":get_profile})
+	except Exception as e:
+		print("e2:",e)
+		return jsonify({"success":0,"message":"unable to get"})
+
+#update_patient_profile
+@service_url.route("/update/patient/profile", methods=['POST'])
+@account
+def update_patient_profile():
+	try:
+		input_json = request.get_json(force=True)
+		current_time = datetime.now()
+
+		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'], "phone_number": input_json['phone_number'],"email": input_json['email'],"avatar": input_json['avatar'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"age_in_days":input_json['age_in_days'],"user_name": input_json['user_name'],"age":input_json['age'],"mr_number":input_json['mr_number']}
+		update_data=database.update_patient_demographics(input_data)
+
+		if update_data==0:
+			return jsonify({"success":0,"message":"record not exist"})
+
+		return jsonify({"success":1,"message":"updated successfully"})
+	except Exception as e:
+		print("e3:",e)
+		return jsonify({"success":0,"message":"unable to update"})
+
+#update_patient_all type of heath records
+@service_url.route("/update/patient/health/record", methods=['POST'])
+@account
+def update_patient_health_record():
+	try:
+		input_json = request.get_json(force=True)
+		current_time = datetime.now()
+
+		if database.check_patient_healthrecord(input_json['uhid']) == 1:
+			input_data={"modified_at":current_time, "uhid":input_json['uhid'], "health_status":input_json['health_status'],'medical_history':input_json['medical_history'],"consent_obtained":input_json['consent_obtained'],"calibration_needed":input_json['calibration_needed'],'calibration_protocol':input_json['calibration_protocol']}
+			update_data=database.update_patient_healthrecord(input_data)
+		else:
+			return jsonify({"success":0,"message":"record not exist"})
+
+		if update_data==0:
+			return jsonify({"success":0,"message":"record not exist"})
+
+		return jsonify({"success":1,"message":"updated successfully"})
+	except Exception as e:
+		print("e3:",e)
+		return jsonify({"success":0,"message":"unable to update"})
+
+
+#get_patient_profile
+@service_url.route("/get/patient/health/record", methods=['GET'])
+@account
+def get_patient_health_record():
+	try:
+		uhid=request.args.get('uhid',None)
+		get_profile=get_patienthealth_record(uhid)
+		vital_data = database.get_patient_vitals(uhid)
+		get_profile[0]['vital_details'] = vital_data
+		return jsonify({"success":1,"message":get_profile})
+	except Exception as e:
+		print("e2:",e)
+		return jsonify({"success":0,"message":"unable to get"})
+
+#get_patient_profile
+def get_patienthealth_record(uhid):
+	try:
+		# uhid=request.args.get('uhid')
+		get_profile=database.get_patient_healthrecord(uhid)
+		return get_profile
+	except Exception as e:
+		print("e2:",e)
+		return "unable to get"
+
+#create_operator_profile
+@service_url.route("/create/operator/profile", methods=['POST'])
+@account
+def create_operator_profile():
+	try:
+		input_json = request.get_json(force=True)
+		current_time = datetime.now()
+
+		if 'phone_number' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'phone_number is missing'})
+
+		if 'user_name' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'user_name is missing'})
+
+		if database.check_operator_demographics((input_json['user_name']).lower(),None) ==1:
+			return jsonify({'success' : 0, 'message' : 'user_name already exist'})
+
+		try:
+			input_json['user_type']
+		except:
+			input_json['user_type'] = 'operator'
+
+
+		input_data={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"user_name": (input_json['user_name']).lower(), "phone_number": input_json['phone_number'],"email": input_json['email'], "avatar": input_json['avatar'], "department": input_json['department'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"is_active":True,"user_type":(input_json['user_type']).lower()}
+
+		create_profile=database.create_operator_demographics(input_data)
+
+		password=encode_md5(input_json['password'])
+
+		credentials_detils={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time, "operator_profile_id":input_data['id'], "user_name":(input_json['user_name']).lower(), "password":password }
+
+		store_credentials = database.store_operator_credentials(credentials_detils)
+
+		profile_data = {"id":str(input_data['id']),"phone_number":str(input_json['phone_number']),"user_name":(input_json['user_name']).lower(),"user_type":(input_json['user_type']).lower()}
+
+		try:
+
+			input_data2 = {"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time,"operator_profile_id":input_data['id'], "device_details":input_json['device_details'], "device_address":input_json['device_address'], "device_brand":input_json['device_brand'],"site_name":input_json['site_name'],"is_active":True}
+
+			if database.check_operator_sitedetails(input_data['id'])==0:
+				create_site_details=database.create_operator_sitedetails(input_data2)
+
+		except Exception as e:
+			print("ee:",e)
+			pass
+
+		return jsonify({'success' : 1, 'message' : profile_data})
+
+	except Exception as e:
+		print("e4:",e)
+		return jsonify({"success":0,"message":"unable to create"})
+
+#convert str password into md5 encode
+def encode_md5(password):
+    try:
+        md5_hash = hashlib.md5()
+        md5_hash.update(str(password).encode('utf-8'))
+        md5_password = md5_hash.hexdigest()
+        return md5_password
+    except Exception as e:
+        return 0
+
+#get_operator_profile
+@service_url.route("/get/operator/profile", methods=['GET'])
+@account
+def get_operator_profile():
+	try:
+		user_name=request.args.get('user_name',None)
+		phone_number=request.args.get('phone_number',None)
+		get_profile=database.get_operator_demographics(user_name.lower(),phone_number)
+
+		try:
+			get_calibration=database.get_operator_sitedetails(get_profile[0]['id'])
+			get_profile[0].update({"device_details":get_calibration[0]['device_details'],"device_address":get_calibration[0]['device_address'],"device_brand":get_calibration[0]['device_brand'],"site_name":get_calibration[0]['site_name']})
+		except Exception as e:
+			print("ee:",e)
+			pass
+
+		return jsonify({"success":1,"message":get_profile})
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to get"})
+
+#update_operator_profile
+@service_url.route("/update/operator/profile", methods=['POST'])
+@account
+def update_operator_profile():
+	try:
+		input_json = request.get_json(force=True)
+		current_time = datetime.now()
+
+		input_data={"id":input_json['id'], "modified_at":current_time, "first_name": input_json['first_name'],"last_name": input_json['last_name'],"user_name":(input_json['old_user_name']).lower(), "phone_number": input_json['phone_number'],"email": input_json['email'], "avatar": input_json['avatar'], "department": input_json['department'], "gender":(input_json['gender']).lower(),"dob":input_json['dob'],"user_type":(input_json['user_type']).lower()}
+
+		update_data=database.update_operator_demographics(input_data)
+
+		try:
+
+			input_data2={"modified_at":current_time,"operator_profile_id":input_data['id'], "device_details":input_json['device_details'], "device_address":input_json['device_address'], "device_brand":input_json['device_brand'],"site_name":input_json['site_name']}
+
+			update_sitedata=database.update_operator_sitedetails(input_data2)
+		except Exception as e:
+			print("ee:",e)
+			pass
+
+		try:
+			current_time = datetime.now()
+			if int(database.check_operator_demographics((input_json['old_user_name']).lower(),None)) ==0:
+				return jsonify({'success' : 0, 'message' : 'old user name not exist'})
+
+			input_data3={"id":input_json['id'], "modified_at":current_time, "new_user_name":(input_json['new_user_name']).lower(),"old_user_name":(input_json['old_user_name']).lower()}
+
+			update_data=database.update_operator_profileusername(input_data3)
+			if update_data==0:
+				return jsonify({"success":0,"message":"record not exist"})
+
+			update_name=database.update_operator_name(input_data3)
+			if update_name==0:
+				return jsonify({"success":0,"message":"record not exist"})
+
+		except Exception as e:
+			pass
+
+		return jsonify({"success":1,"message":"updated successfully"})
+	except Exception as e:
+		print("e6:",e)
+		return jsonify({"success":0,"message":"unable to update"})
+
+
+#update operator site details
+@service_url.route("/update/operator/site/details", methods=['POST'])
+@account
+def update_operator_site_details():
+	try:
+		input_json = request.get_json(force=True)
+		current_time = datetime.now()
+
+		input_data={"modified_at":current_time,"operator_profile_id":input_json['operator_id'], "device_details":input_json['device_details'], "device_address":input_json['device_address'], "device_brand":input_json['device_brand'],"site_name":input_json['site_name']}
+
+		update_site=database.update_operator_sitedetails(input_data)
+
+		return jsonify({"success":1,"message":"updated successfully"})
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to get"})
+
+
+#update operator site details
+@service_url.route("/update/patient/site/details", methods=['POST'])
+@account
+def update_patient_site_details():
+	try:
+		input_json = request.get_json(force=True)
+		current_time = datetime.now()
+
+		input_data={"modified_at":current_time,"patient_profile_id":input_json['patient_id'],"operator_name":input_json['operator_name'], "device_details":input_json['device_details'], "device_address":input_json['device_address'], "device_brand":input_json['device_brand'],"site_name":input_json['site_name']}
+
+		update_site=database.update_patient_sitedetails(input_data)
+
+		return jsonify({"success":1,"message":"updated successfully"})
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to get"})
+
+
+#update_operator_profile
+@service_url.route("/update/operator/username", methods=['POST'])
+@account
+def update_operator_username():
+	try:
+		input_json = request.get_json(force=True)
+		current_time = datetime.now()
+
+		if int(database.check_operator_demographics((input_json['old_user_name']).lower(),None)) ==0:
+			return jsonify({'success' : 0, 'message' : 'user not exist'})
+
+		input_data={"id":input_json['id'], "modified_at":current_time, "new_user_name":(input_json['new_user_name']).lower(),"old_user_name":(input_json['old_user_name']).lower()}
+
+		update_data=database.update_operator_profileusername(input_data)
+		if update_data==0:
+			return jsonify({"success":0,"message":"record not exist"})
+
+		update_name=database.update_operator_name(input_data)
+		if update_name==0:
+			return jsonify({"success":0,"message":"record not exist"})
+
+		return jsonify({"success":1,"message":"updated successfully"})
+	except Exception as e:
+		print("e7:",e)
+		return jsonify({"success":0,"message":"unable to update"})
+
+#validate_operator_profile
+@service_url.route("/validate/operator/profile", methods=['POST'])
+@account
+def validate_operator_profile():
+	try:
+		input_json = request.get_json(force=True)
+
+		phone_number = None
+		if int(database.check_operator_demographics((input_json['user_name']).lower(),phone_number)) ==0:
+			return jsonify({'success' : 0, 'message' : 'user not exist'})
+
+		password=encode_md5(input_json['password'])
+		if int(database.validate_operator_credentials((input_json['user_name']).lower(),password)) ==0:
+			return jsonify({'success' : 0, 'message' : 'invalid credentials'})
+
+		return jsonify({"success":1,"message":"validated successfully"})
+	except Exception as e:
+		print("e8:",e)
+		return jsonify({"success":0,"message":"unable to validate"})
+
+#login_operator_profile
+@service_url.route("/login/operator/profile", methods=['POST'])
+@account
+def login_operator_profile():
+	try:
+		input_json = request.get_json(force=True)
+		current_time = datetime.now()
+
+		phone_number = None
+		if int(database.check_operator_demographics((input_json['user_name']).lower(),phone_number)) ==0:
+			return jsonify({'success' : 0, 'message' : 'user not exist'})
+
+		password=encode_md5(input_json['password'])
+		if int(database.validate_operator_credentials((input_json['user_name']).lower(),password)) ==0:
+			return jsonify({'success' : 0, 'message' : 'invalid credentials'})
+
+		get_profile=database.get_operator_demographics((input_json['user_name']).lower(),phone_number)
+
+		input_data={"id":str(uuid.uuid4()),"created_at":current_time,"modified_at":current_time,"login_time":str(current_time.time()),"login_date":str(current_time.date()),"operator_profile_id":get_profile[0]['id'],"user_name":(input_json['user_name']).lower(),"ip_address":input_json['ip_address'],"device_details":input_json['device_details'],"latitude":input_json['latitude'],"longitude":input_json['longitude'],"is_activte":True}
+
+		login_log = database.save_operator_login_details(input_data)
+
+		try:
+			get_site_data = database.get_operator_sitedetails(get_profile[0]['id'])
+
+			result = {"first_name": get_profile[0]['first_name'],"last_name": get_profile[0]['last_name'],"user_name":(get_profile[0]['user_name']).lower(), "phone_number": get_profile[0]['phone_number'],"email": get_profile[0]['email'], "avatar": get_profile[0]['avatar'], "department": get_profile[0]['department'], "gender":(get_profile[0]['gender']).lower(),"dob":get_profile[0]['dob']}
+
+			site_data={"device_details":get_site_data[0]['device_details'], "device_address":get_site_data[0]['device_address'], "device_brand":get_site_data[0]['device_brand'],"site_name":get_site_data[0]['site_name']}
+
+			result.update(site_data)
+		except Exception as e:
+			print("e:",e)
+			result={}
+
+		return jsonify({"success":1,"message":"loggedin successfully","data":result})
+	except Exception as e:
+		print("e9:",e)
+		return jsonify({"success":0,"message":"unable to login","data":{}})
+
+
+
+#create_patient_ calibration
+@service_url.route("/create/patient/calibration", methods=['POST'])
+@account
+def create_patient_calibration():
+	try:
+		input_json = request.get_json(force=True)
+		if 'uhid' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
+
+		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+
+		if check_profile == 1:
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+
+			if database.check_patient_calibration(input_json['uhid'])==1:
+				print("here1")
+				return jsonify({"success":1,"message":"already created"})
+
+
+			# get_data = database.get_calibrationprotocol(0,None,input_json['calibration_protocol_id'])
+			# calibration_list=get_data[0]['calibration']
+
+			calibration_list=[
+			{"patient_profile_id":get_profile[0]['id'], "posture":"sitting", "activity":"induced", "calibration_name":"Calibration 1"},
+			{"patient_profile_id":get_profile[0]['id'], "posture":"sitting", "activity":"rest", "calibration_name":"Calibration 2"},
+			{"patient_profile_id":get_profile[0]['id'], "posture":"supine", "activity":"induced", "calibration_name":"Calibration 3"},
+			{"patient_profile_id":get_profile[0]['id'], "posture":"supine", "activity":"rest", "calibration_name":"Calibration 4"}]
+
+			for i in calibration_list:
+				current_data={"id":str(uuid.uuid4()),"created_at":datetime.now(), "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp1":None, "bp1_sys":None , "bp1_dia":None ,"bp1_measured_date":None, "bp2":None, "bp2_sys":None, "bp2_dia":None ,"bp2_measured_date":None,"calibration_status":False, "measured_date":None, "ppg1_file":"","ppg2_file":"", "is_active":True,"patient_profile_id":get_profile[0]['id']}
+				current_data.update(i)
+				create_data=database.create_patient_calibration_record(current_data)
+
+			return jsonify({"success":1,"message":"created successfully"})
+		else:
+			return jsonify({"success":0,"message":"profile not exist for this uhid"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to create"})
+
+
+#update_patient_ calibration
+@service_url.route("/update/patient/calibration", methods=['POST'])
+@account
+def update_patient_calibration():
+	try:
+		input_json = request.get_json(force=True)
+		if 'uhid' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
+
+		current_time = datetime.now()
+
+		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+
+		if check_profile == 1:
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+
+			check_data=database.check_patient_calibration_record(input_json)
+
+			if check_data==1:
+
+				input_data={"modified_at":current_time,"uhid":input_json['uhid'], "patient_profile_id":get_profile[0]['id'], "measured_date":input_json['measured_date'],"bp1":input_json['bp1'], "bp1_sys":input_json['bp1_sys'], "bp1_dia":input_json['bp1_dia'], "bp1_measured_date":input_json['bp1_measured_date'],"bp2":input_json['bp2'], "bp2_sys":input_json['bp2_sys'], "bp2_dia":input_json['bp2_dia'], "bp2_measured_date":input_json['bp2_measured_date'], "posture":(input_json['posture']).lower(), "activity":(input_json['activity']).lower(), "ppg1_file":input_json['ppg1_file'], "ppg2_file":input_json['ppg2_file'], "calibration_status":True}
+
+				update_data=database.update_patient_calibration_record(input_data)
+
+				if update_data == 1:
+					return jsonify({"success":1,"message":"updated successfully"})
+				else:
+					return jsonify({"success":1,"message":"calibration record not found"})
+
+			else:
+				return jsonify({"success":0,"message":"calibration not found"})
+
+		else:
+			return jsonify({"success":0,"message":"profile not exist for this uhid"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to update"})
+
+#get_patient calibration 
+@service_url.route("/get/patient/calibration", methods=['GET'])
+@account
+def get_patient_calibration():
+	try:
+		uhid=request.args.get('uhid',None)
+		get_calibration=getpatient_calibration(uhid)
+		return jsonify({"success":1,"message":get_calibration})
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to get"})
+
+#get_patient calibration 
+def getpatient_calibration(uhid):
+	try:
+		get_calibration=database.get_patient_calibration_record(uhid)
+		calibration_count=0
+		for i in get_calibration:
+			if i['calibration_status']==True:
+				calibration_count+=1
+		if calibration_count == len(get_calibration):
+			get_calibration[0]['calibration_overall_status']=True
+		else:
+			get_calibration[0]['calibration_overall_status']=False
+
+		return get_calibration
+	except Exception as e:
+		print("e5:",e)
+		return []
+
+
+#create_patient_ vitals
+@service_url.route("/create/patient/vitals", methods=['POST'])
+@account
+def create_patient_vitals():
+	try:
+		input_json = request.get_json(force=True)
+		if 'uhid' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
+
+		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+
+		if check_profile == 1:
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+
+			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"weight":input_json['weight'],"height":input_json['height'],"is_active":True}
+
+			create_data=database.create_patientvitals(current_data)
+
+			return jsonify({"success":1,"message":"created successfully"})
+		else:
+			return jsonify({"success":0,"message":"profile not exist for this uhid"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to create"})
+
+#update_patient_ vitals
+@service_url.route("/update/patient/vitals", methods=['POST'])
+@account
+def update_patient_vitals():
+	try:
+		input_json = request.get_json(force=True)
+		if 'uhid' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
+
+		if 'id' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'id is missing'})
+
+		current_time = datetime.now()
+
+		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+
+		if check_profile == 1:
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+
+			check_data=database.check_patient_vitals(input_json['uhid'])
+
+			if check_data==1:
+
+				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"weight":input_json['weight'],"height":input_json['height']}
+
+				update_data=database.update_patient_vitals(input_data)
+
+				if update_data == 1:
+					return jsonify({"success":1,"message":"updated successfully"})
+				else:
+					return jsonify({"success":1,"message":"vitals record not found"})
+
+			else:
+				return jsonify({"success":0,"message":"vitals not found"})
+
+		else:
+			return jsonify({"success":0,"message":"profile not exist for this uhid"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to update"})
+
+#create_patient_ measurement
+@service_url.route("/create/patient/measurement", methods=['POST'])
+@account
+def create_patient_measurement():
+	try:
+		input_json = request.get_json(force=True)
+		if 'uhid' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
+
+		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+
+		if check_profile == 1:
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+
+			try:
+				if "corrected_bp" not in input_json:
+					input_json['corrected_bp']=None
+			except:
+				input_json['corrected_bp']=None
+
+			if "rawledfile" not in input_json:
+				input_json['rawledfile']=''
+
+			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'], "posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'], "is_active":True,"refbp":input_json['refbp'],"corrected_bp":input_json['corrected_bp'],"gtbp":input_json['gtbp'],"estimated_bp":input_json['estimated_bp'],
+			"sqstatus": input_json['sqstatus'],
+			"refbpsys": input_json['refbpsys'],
+			"refbpdia": input_json['refbpdia'],
+			"refbppr": input_json['refbppr'],
+			"refgender": input_json['refgender'],
+			"refmodel": input_json['refmodel'],
+			"refmsamplingf": input_json['refmsamplingf'],
+			"estimatedres": input_json['estimatedres'],
+			"visitid": input_json['visitid'],
+			"calibration":input_json['calibration'],
+			"healthstatus":input_json['healthstatus'],
+			"rawledfile":input_json['rawledfile']
+			}
+
+			create_data=database.create_patient_measurement(current_data)
+
+			return jsonify({"success":1,"message":"created successfully"})
+		else:
+			return jsonify({"success":0,"message":"profile not exist for this uhid"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to create"})
+
+
+#get_patient calibration 
+@service_url.route("/get/patient/measurement", methods=['GET'])
+@account
+def get_patient_measurement():
+	try:
+		uhid=request.args.get('uhid',None)
+		get_calibration=getpatient_measurement(uhid)
+		get_calibration.sort(key=lambda x: x['created_at'], reverse=True)
+		return jsonify({"success":1,"message":get_calibration})
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to get"})
+
+#get_patient calibration 
+def getpatient_measurement(uhid):
+	try:
+		get_calibration=database.get_patient_measurement(uhid)
+		return get_calibration
+	except Exception as e:
+		print("e5:",e)
+		return []
+
+#update_patient_ calibration
+@service_url.route("/update/patient/measurement", methods=['POST'])
+@account
+def update_patient_measurement():
+	try:
+		input_json = request.get_json(force=True)
+		if 'uhid' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
+
+		if 'id' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'id is missing'})
+
+		current_time = datetime.now()
+
+		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+
+		if check_profile == 1:
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+
+			check_data=database.check_patient_measurement(input_json['uhid'])
+
+			if check_data==1:
+
+				try:
+					if "corrected_bp" not in input_json:
+						input_json['corrected_bp']=None
+				except:
+					input_json['corrected_bp']=None
+
+				if "rawledfile" not in input_json:
+					input_json['rawledfile']=''
+
+				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'] , "bp_dia":input_json['bp_dia'] ,"bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'],"posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'],"refbp":input_json['refbp'],"corrected_bp":input_json['corrected_bp'],"gtbp":input_json['gtbp'],"estimated_bp":input_json['estimated_bp'],
+			"sqstatus": input_json['sqstatus'],
+			"refbpsys": input_json['refbpsys'],
+			"refbpdia": input_json['refbpdia'],
+			"refbppr": input_json['refbppr'],
+			"refgender": input_json['refgender'],
+			"refmodel": input_json['refmodel'],
+			"refmsamplingf": input_json['refmsamplingf'],
+			"estimatedres": input_json['estimatedres'],
+			"visitid": input_json['visitid'],
+			"calibration":input_json['calibration'],
+			"healthstatus":input_json['healthstatus'],
+			"rawledfile":input_json['rawledfile']
+			}
+
+				update_data=database.update_patient_measurement(input_data)
+
+				if update_data == 1:
+					return jsonify({"success":1,"message":"updated successfully"})
+				else:
+					return jsonify({"success":1,"message":"measurement record not found"})
+
+			else:
+				return jsonify({"success":0,"message":"measurement not found"})
+
+		else:
+			return jsonify({"success":0,"message":"profile not exist for this uhid"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to update"})
+
+
+
+#create_patient_ profile based measurement
+@service_url.route("/create/patient/profile/measurement", methods=['POST'])
+@account
+def create_patient_profile_measurement():
+	try:
+		input_json = request.get_json(force=True)
+		if 'uhid' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
+
+		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+
+		if check_profile == 1:
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+
+			current_data={"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "uhid":input_json['uhid'],"patient_profile_id":get_profile[0]['id'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'], "bp_dia":input_json['bp_dia'], "bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'], "posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature'], "is_active":True}
+
+			create_data=database.create_patient_profile_measurement(current_data)
+
+			return jsonify({"success":1,"message":"created successfully"})
+		else:
+			return jsonify({"success":0,"message":"profile not exist for this uhid"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to create"})
+
+
+#get_patient profile based measurement 
+@service_url.route("/get/patient/profile/measurement", methods=['GET'])
+@account
+def get_patient_profile_measurement():
+	try:
+		uhid=request.args.get('uhid',None)
+		get_calibration=getpatient_profile_measurement(uhid)
+		return jsonify({"success":1,"message":get_calibration})
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to get"})
+
+#get_patient profile based  measurement
+def getpatient_profile_measurement(uhid):
+	try:
+		get_calibration=database.get_patient_profile_measurement(uhid)
+		return get_calibration
+	except Exception as e:
+		print("e5:",e)
+		return []
+
+#update_patient_ profile based  mesaurement
+@service_url.route("/update/patient/profile/measurement", methods=['POST'])
+@account
+def update_patient_profile_measurement():
+	try:
+		input_json = request.get_json(force=True)
+		if 'uhid' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
+
+		if 'id' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'id is missing'})
+
+		current_time = datetime.now()
+
+		check_profile=database.check_patient_demographics(input_json['uhid'],None)
+
+		if check_profile == 1:
+			get_profile=database.get_patient_demographics(input_json['uhid'],None,None)
+
+			check_data=database.check_patient_profile_measurement(input_json['uhid'])
+
+			if check_data==1:
+
+				input_data={"id":input_json['id'], "modified_at":datetime.now(),"uhid":input_json['uhid'], "bp":input_json['bp'], "bp_sys":input_json['bp_sys'] , "bp_dia":input_json['bp_dia'] ,"bp_measured_date":input_json['bp_measured_date'], "measured_date":input_json['measured_date'], "ppg_file":input_json['ppg_file'],"posture":input_json['posture'], "activity":input_json['activity'], "heart_rate":input_json['heart_rate'], "temperature":input_json['temperature']}
+
+				update_data=database.update_patient_profile_measurement(input_data)
+
+				if update_data == 1:
+					return jsonify({"success":1,"message":"updated successfully"})
+				else:
+					return jsonify({"success":1,"message":"profile measurement record not found"})
+
+			else:
+				return jsonify({"success":0,"message":"profile measurement not found"})
+
+		else:
+			return jsonify({"success":0,"message":"profile not exist for this uhid"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to update"})
+
+
+# Generate bearer token for the user
+def generate_bearer_token(account_id):
+	try:
+		secrect_key = secrets.token_hex(16)
+		security_data = f"{account_id}--{secrect_key}"
+		bin_value=binascii.hexlify(security_data.encode())
+		token = base64.b64encode(bin_value).decode()
+		return token,secrect_key
+	except Exception as e:
+		return jsonify({'success' : 0, 'message' : 'invalid token'}), 401
+
+#Decode bearer token for the user
+def decode_bearer_token(token_encoded):
+	try:
+		base64_decoded = base64.b64decode(token_encoded)
+		decoded_token = binascii.unhexlify(base64_decoded).decode()
+		return decoded_token
+	except Exception as e:
+		response = jsonify({'success' : 0, 'message' : 'invalid token'})
+		response.status_code = 401
+		return response
+
+#validate bearer token for the user
+def validate_bearer_token(request):
+	try:
+		breare_token = request.headers.get('Authorization').split(' ')[1] if 'Authorization' in request.headers else None
+		decode_bearer = decode_bearer_token(breare_token)
+		account_id, secrect_key = decode_bearer.split('--')
+		if database.check_bearer_token(account_id,secrect_key) == 1:
+			token_details = database.get_bearer_token(account_id,secrect_key)
+			expires_at = token_details[0]['expires_at']
+			if datetime.now() >= expires_at:
+
+				response = jsonify({'success' : 0, 'message' : 'invalid token'})
+				response.status_code = 401
+				return response
+
+		else:
+			response = jsonify({'success' : 0, 'message' : 'invalid token'})
+			response.status_code = 401
+			return response
+
+	except Exception as e:
+		response = jsonify({'success' : 0, 'message' : 'invalid token'})
+		response.status_code = 401
+		return response
+
+
+#create bearer token for user name and password
+@service_url.route("/bearer/session/create", methods=['POST'])
+def breare_session_create():
+	try:
+		input_json = request.get_json(force=True)
+		user_name=(input_json['user_name']).lower()
+
+		phone_number = None
+		if int(database.check_operator_demographics(user_name,phone_number)) ==0:
+			return jsonify({'success' : 0, 'message' : 'user not exist'})
+
+		password=encode_md5(input_json['password'])
+		if int(database.validate_operator_credentials(user_name,password)) ==0:
+			return jsonify({'success' : 0, 'message' : 'invalid credentials'}), 401
+
+		get_profile=database.get_operator_demographics(user_name,None)
+
+		header_authorization = request.headers.get('Authorization').split(' ')[1] if 'Authorization' in request.headers else None
+
+		if header_authorization == '7731c839-d1a9-449d-97c8-d4fee7140dfb':
+			# Generate bearer token
+			bearer_token, secrect_key = generate_bearer_token(get_profile[0]['id'])
+		else:
+			return jsonify({'success' : 0, 'message' : 'invalid token'}), 401
+
+		token_data = {"id":str(uuid.uuid4()), "created_at":datetime.now(), "modified_at":datetime.now(), "secrect_key": secrect_key, "account_id":get_profile[0]['id'],"expires_at":datetime.now()+timedelta(minutes = 5),"bearer_token":str(bearer_token),"is_active":True}
+
+		create_tokens = database.create_bearer_token(token_data)
+		return jsonify({"success": 1, "bearer_token": str(bearer_token)})
+
+	except Exception as e:
+		print("e8:",e)
+		return jsonify({"success":0,"message":"unable to create session"})
+
+# upload ppg csv file
+@service_url.route("/upload/ppg/csv/file", methods=['POST'])
+def upload_ppg_csv_file():
+	try:
+		if request.method == 'POST':
+
+			if 'file' not in request.files:
+				return jsonify({"success":0,"message":"no file part"})
+
+			file = request.files['file']
+
+			if file.filename == '':
+				return jsonify({"success":1,"message":"no selected file"})
+
+			if file:
+				# save_path = 'F:/Office Work/Helyxon/Environment/PPG/' + file.filename
+				save_path = '/home/PPG-Python/ppg_files/csv/' + file.filename
+				
+				file.save(save_path)
+				return jsonify({"success":1,"message":"file uploaded successfully","filename":str(file.filename)})
+
+	except Exception as e:
+		print("ee:",e)
+		return jsonify({"success":0,"message":"unable to upload"})
+
+#get uploaded file
+@service_url.route('/get/ppg/csv/file', methods=['GET'])
+def get_ppg_csv_file():
+	try:
+		file=request.args.get('file',None)
+		# file_path = 'F:/Office Work/Helyxon/Environment/PPG/' + file
+		file_path = '/home/PPG-Python/ppg_files/csv/' + file
+		return send_file(file_path, as_attachment=True)
+	except Exception as e:
+		print("ee:", e)
+		return jsonify({"success": 0, "message": "unable to get file"})
+		
+
+#create_patient_ bp using onnx models
+@service_url.route("/estimate/patient/bp", methods=['POST'])
+@account
+def estimate_patient_bp():
+	try:
+		if request.method == 'POST':
+
+			if 'file' not in request.files:
+				return jsonify({"success":0,"message":"no file part"})
+
+			file = request.files['file']
+
+			if file.filename == '':
+				return jsonify({"success":1,"message":"no selected file"})
+			
+			if file:
+				# save_path = 'F:/Office Work/Helyxon/Environment/PPG/' + file.filename
+				save_path = '/home/PPG-Python/ppg_files/bp_estimation_files/' + file.filename
+				file.save(save_path)
+
+			samplingf= int(request.form.get("samplingf"))
+			modelselect= str(request.form.get("modelselect"))
+			testid, extension = os.path.splitext(file.filename)
+
+			# Read Reference SBP and DBP, Gender, HR
+			try:
+				referenceSBP = int(request.form.get("referenceSBP"))
+			except:
+				referenceSBP = 9998
+			try:
+				referenceDBP = int(request.form.get("referenceDBP"))
+			except:
+				referenceDBP = 9998
+			try:
+				heartRate = int(request.form.get("heartRate"))
+				if heartRate == 0:
+					heartRate = 9998
+			except:
+				heartRate = 9998
+			try:
+				gender = request.form.get("gender")
+			except:
+				gender = 'N'
+
+			try:
+				sqiInfo = int(request.form.get("sqiInfo"))
+			except:
+				sqiInfo = 0
+
+
+			result = onnx_model.estimateBP(testid, save_path, samplingf, modelselect, referenceSBP, referenceDBP, heartRate, gender, sqiInfo)
+			result = json.loads(result)
+			
+			return jsonify({"success":1,"message":result})
+
+	except Exception as e:
+		print("ee:",e)
+		return jsonify({"success":0,"message":"unable to estimate"})
+
+
+#create_patient_ calibration protocol
+@service_url.route("/create/calibration/protocol", methods=['POST'])
+@account
+def create_calibration_protocol():
+	try:
+
+		input_json = request.get_json(force=True)
+		if 'user_name' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'user_name is missing'})
+
+		for i in input_json['calibration']:
+			i.update({"id":str(uuid.uuid4())})
+
+		input_data = {"id":str(uuid.uuid4()),"created_at":datetime.now(), "modified_at":datetime.now()}
+		input_data.update(input_json)
+		get_profile=database.get_operator_demographics(input_data['user_name'],None)
+
+		if len(get_profile) != 0:
+			create_data=database.create_calibrationprotocol(input_data)
+			return jsonify({"success":1,"message":"created successfully"})
+		else:
+			return jsonify({"success":0,"message":"profile not exist for this user_name"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to create"})
+
+
+#get_patient_ calibration protocol
+@service_url.route("/get/calibration/protocol", methods=['GET'])
+@account
+def get_calibration_protocol():
+	"""
+	Get the calibration protocol for a user.
+
+	This function receives the user's name, calibration protocol ID, and calibration type as query parameters.
+	It retrieves the calibration protocol based on the provided parameters.
+
+	Returns:
+		A JSON response containing the calibration protocol data.
+
+	Raises:
+		Exception: If there is an error during the retrieval process.
+	"""
+	try:
+		user_name = request.args.get('user_name', None)
+		calibration_id = request.args.get('calibration_id', None)
+		calibration_type = request.args.get('calibration_type', 1)
+		get_data = database.get_calibrationprotocol(calibration_type, user_name, calibration_id)
+		return jsonify({"success": 1, "message": get_data})
+
+	except Exception as e:
+		print("e1:", e)
+		return jsonify({"success": 0, "message": "unable to get"})
+
+#update_patient_ calibration protocol
+@service_url.route("/update/calibration/protocol", methods=['POST'])
+@account
+def update_calibration_protocol():
+
+	"""
+	Update the calibration protocol for a user.
+
+	This function receives a JSON input containing the user's name and the calibration protocol ID.
+	It checks if the user profile exists and updates the calibration protocol if it does.
+	If the calibration protocol ID does not exist, it returns an error message.
+
+	Returns:
+		A JSON response indicating the success or failure of the update.
+
+	Raises:
+		Exception: If there is an error during the update process.
+	"""
+	try:
+		input_json = request.get_json(force=True)
+		if 'user_name' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'user_name is missing'})
+
+		get_profile = database.get_operator_demographics(input_json['user_name'], None)
+		if len(get_profile) != 0:
+			input_json.update({"modified_at": datetime.now()})
+
+			if database.check_calibrationprotocol(input_json['user_name'], input_json['id']) == 1:
+				update_data = database.update_calibrationprotocol(input_json)
+				return jsonify({"success": 1, "message": "updated successfully"})
+			else:
+				return jsonify({"success": 1, "message": "id does not exist"})
+		else:
+			return jsonify({"success": 0, "message": "profile does not exist for this user_name"})
+
+	except Exception as e:
+		print("e1:", e)
+		return jsonify({"success": 0, "message": "unable to update"})
+
+
+#create admin site
+@service_url.route("/create/admin/site", methods=['POST'])
+@account
+def create_admin_site():
+
+	try:
+		input_json = request.get_json(force=True)
+		if 'user_name' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'user_name is missing'})
+
+		get_profile = database.get_operator_demographics(input_json['user_name'], None)
+		if len(get_profile) != 0:
+
+			input_data=({"id":str(uuid.uuid4()),"created_at":datetime.now(), "modified_at":datetime.now(), "site_name":input_json['site_name'],"site_address":input_json['site_address'], "is_active":True})
+			create_site = database.create_adminsite(input_data)
+			return jsonify({"success": 1, "message": "created successfully"})
+
+		else:
+			return jsonify({"success": 0, "message": "profile does not exist for this user_name"})
+
+	except Exception as e:
+		print("e1:", e)
+		return jsonify({"success": 0, "message": "unable to create"})
+
+#get admin site
+@service_url.route("/get/admin/site", methods=['GET'])
+@account
+def get_admin_site():
+
+	try:
+		user_name=request.args.get('user_name',None)
+		get_profile = database.get_operator_demographics(user_name, None)
+		if len(get_profile) != 0:
+			get_site = database.get_adminsite()
+			return jsonify({"success": 1, "message": get_site})
+		else:
+			return jsonify({"success": 0, "message": "profile does not exist for this user_name"})
+
+	except Exception as e:
+		print("e1:", e)
+		return jsonify({"success": 0, "message": "unable to get"})
+
+#update admin site
+@service_url.route("/update/admin/site", methods=['POST'])
+@account
+def update_admin_site():
+
+	try:
+		input_json = request.get_json(force=True)
+		if 'user_name' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'user_name is missing'})
+
+		get_profile = database.get_operator_demographics(input_json['user_name'], None)
+		if len(get_profile) != 0:
+
+			input_data=({"id":input_json['id'], "modified_at":datetime.now(),"site_address":input_json['site_address'], "site_name":input_json['site_name']})
+			create_site = database.update_adminsite(input_data)
+
+			return jsonify({"success": 1, "message": "updated successfully"})
+			
+		else:
+			return jsonify({"success": 0, "message": "profile does not exist for this user_name"})
+
+	except Exception as e:
+		print("e1:", e)
+		return jsonify({"success": 0, "message": "unable to update"})
+
+
+#create_ admin calibration protocol
+@service_url.route("/create/admin/protocol", methods=['POST'])
+@account
+def create_admin_protocol():
+	try:
+
+		input_json = request.get_json(force=True)
+		if 'user_name' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'user_name is missing'})
+
+		for i in input_json['calibration']:
+			i.update({"id":str(uuid.uuid4())})
+
+		input_data = {"id":str(uuid.uuid4()),"created_at":datetime.now(), "modified_at":datetime.now()}
+		input_data.update(input_json)
+		get_profile=database.get_operator_demographics(input_data['user_name'],None)
+
+		if len(get_profile) != 0:
+			create_data=database.create_adminprotocol(input_data)
+			return jsonify({"success":1,"message":"created successfully"})
+		else:
+			return jsonify({"success":0,"message":"profile not exist for this user_name"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to create"})
+
+
+#get_admin_ calibration protocol
+@service_url.route("/get/admin/protocol", methods=['GET'])
+@account
+def get_admin_protocol():
+
+	try:
+		user_name = request.args.get('user_name', None)
+		calibration_id = request.args.get('calibration_id', None)
+		calibration_type = request.args.get('calibration_type', 1) #1-all and 2 - specific
+		get_data = database.get_adminprotocol(calibration_type, user_name, calibration_id)
+		return jsonify({"success": 1, "message": get_data})
+
+	except Exception as e:
+		print("e1:", e)
+		return jsonify({"success": 0, "message": "unable to get"})
+
+#update_admin calibration protocol
+@service_url.route("/update/admin/protocol", methods=['POST'])
+@account
+def update_admin_protocol():
+
+	try:
+		input_json = request.get_json(force=True)
+		if 'user_name' not in input_json:
+			return jsonify({'success' : 0, 'message' : 'user_name is missing'})
+
+		get_profile = database.get_operator_demographics(input_json['user_name'], None)
+		if len(get_profile) != 0:
+			input_json.update({"modified_at": datetime.now()})
+
+			if database.check_adminprotocol(input_json['user_name'], input_json['id']) == 1:
+				update_data = database.update_adminprotocol(input_json)
+				return jsonify({"success": 1, "message": "updated successfully"})
+			else:
+				return jsonify({"success": 1, "message": "id does not exist"})
+		else:
+			return jsonify({"success": 0, "message": "profile does not exist for this user_name"})
+
+	except Exception as e:
+		print("e1:", e)
+		return jsonify({"success": 0, "message": "unable to update"})
+
+
+#get_operator_profile list
+@service_url.route("/get/operator/list", methods=['GET'])
+@account
+def get_operator_list():
+	try:
+		get_calibration=database.get_operator_list()
+
+		return jsonify({"success":1,"message":get_calibration})
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to get"})
+
+
+#get_patient measurement data report 
+@service_url.route("/get/patient/measurement/report", methods=['GET'])
+@account
+def get_patient_measurement_report():
+	try:
+		uhid=request.args.get('uhid',None)
+		from_date=request.args.get('from_date',None)
+		to_date=request.args.get('to_date',None)
+
+		if uhid != None and uhid != "null":
+			patient_data=patient_measurement_data(from_date,to_date,uhid)
+			final_data=[patient_data]
+		else:
+			patient_list=database.get_measurement_patient_list(from_date,to_date)
+			final_data=[]
+			for i in patient_list:
+				patient_data=patient_measurement_data(from_date,to_date,i)
+				final_data.append(patient_data)
+			
+		return jsonify({"success":1,"message":final_data})
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to get"})
+
+def patient_measurement_data(from_date,to_date,uhid):
+	try:
+		patient_data={}
+		get_measurement=database.get_patient_measurement_report(from_date,to_date,uhid)
+		patient_data['measurement']=get_measurement
+		try:
+			vital_data = database.get_patient_vitals(uhid)[0]
+			patient_data['vital_details'] = vital_data
+		except Exception as e:
+			patient_data['vital_details']={}
+
+		try:
+			health_record=get_patienthealth_record(uhid)
+			patient_data['health_record']=health_record[0]
+		except Exception as e:
+			print("e:",e)
+			patient_data['health_record']={}
+
+		try:
+			get_profile=database.get_patient_demographics(uhid,None,None)
+			site_details=database.get_patient_sitedetails(get_profile[0]['id'])
+			patient_data['operator_name']=site_details[0]['operator_name']
+			patient_data['device_details']=site_details[0]['device_details']
+			patient_data['device_address']=site_details[0]['device_address']
+			patient_data['device_brand']=site_details[0]['device_brand']
+			patient_data['site_name']=site_details[0]['site_name']
+		except Exception as e:
+			print("e:",e)
+			patient_data['operator_name'] = ""
+			patient_data['device_details'] = ""
+			patient_data['device_address'] = ""
+			patient_data['device_brand'] = ""
+			patient_data['site_name'] = ""
+
+		return patient_data
+	except Exception as e:
+		print("e5:",e)
+		return {}
+
+#upload ota files
+@service_url.route("/upload/otafiles", methods=['POST'])
+@account
+def upload_otafiles():
+	try:
+		if request.method == 'POST':
+
+			if 'file' not in request.files:
+				return jsonify({"success":0,"message":"no file part"})
+ 
+			file = request.files['file']
+			if file:	
+				if file.filename == '':
+					return jsonify({"success":0,"message":"no selected file"})
+
+				if not request.form.get('folder_name'):
+					return jsonify({"success":0,"message":"folder_name is missing"})
+
+				if not request.form.get('version'):
+					return jsonify({"success":0,"message":"version is missing"})
+
+				version = request.form.get('version')
+				folder_name = request.form.get('folder_name')
+				for i in request.files.getlist('file'):
+
+					# directory_name = 'F:/Office Work/Helyxon/Environment/PPG/' + folder_name + '/'
+					directory_name = '/var/www/html/ppg/otafiles/' + folder_name + '/'
+
+					if not os.path.isdir(directory_name):
+						create_dir = os.makedirs(directory_name, exist_ok=True)
+
+					save_path = directory_name + i.filename
+					file.save(save_path)
+
+				if database.check_otafile(folder_name) == False :
+					create_data = database.create_otafile({"id":str(uuid.uuid4()),"created_at":datetime.now(), "modified_at":datetime.now(), "folder_name":folder_name, "version":version, "is_active":True})
+			else:
+				return jsonify({"success":0,"message":"no selected file"})
+
+			return jsonify({"success":1,"message":"uploaded sucessfully"})
+
+	except Exception as e:
+		print("ee:",e)
+		return jsonify({"success":0,"message":"unable to upload"})
+
+
+
+#upload ota files
+@service_url.route("/upload/otafiles/new", methods=['POST'])
+@account
+def upload_otafiles_new():
+	try:
+		if request.method == 'POST':
+
+			# if 'file' not in request.files:
+			# 	return jsonify({"success":0,"message":"no file part"})
+
+			file = request.files['file']
+
+			file = request.files.getlist('file')
+
+			if file:	
+				if file.filename == '':
+					return jsonify({"success":0,"message":"no selected file"})
+
+				if not request.form.get('folder_name'):
+					return jsonify({"success":0,"message":"folder_name is missing"})
+
+				if not request.form.get('version'):
+					return jsonify({"success":0,"message":"version is missing"})
+
+				version = request.form.get('version')
+				folder_name = request.form.get('folder_name')
+				for i in request.files.getlist('file'):
+
+					# directory_name = 'F:/Office Work/Helyxon/Environment/PPG/' + folder_name + '/'
+					directory_name = '/var/www/html/ppg/otafiles/' + folder_name + '/'
+
+					if not os.path.isdir(directory_name):
+						create_dir = os.makedirs(directory_name, exist_ok=True)
+
+					save_path = directory_name + i.filename
+					file.save(save_path)
+
+				if database.check_otafile(folder_name) == False :
+					create_data = database.create_otafile({"id":str(uuid.uuid4()),"created_at":datetime.now(), "modified_at":datetime.now(), "folder_name":folder_name, "version":version, "is_active":True})
+			else:
+				return jsonify({"success":0,"message":"no selected file"})
+
+			return jsonify({"success":1,"message":"uploaded sucessfully"})
+
+	except Exception as e:
+		print("ee:",e)
+		return jsonify({"success":0,"message":"unable to upload"})
+
+
+
+#get ota files
+@service_url.route("/get/otafiles", methods=['GET'])
+@account
+def get_otafiles():
+	try:
+		file_type=int(request.args.get('file_type',1))
+		folder_name=request.args.get('folder_name',None)
+
+		if file_type == 0: #get specified filed
+
+			try:
+				# file_path = 'F:/Office Work/Helyxon/Environment/PPG/' + folder_name 
+				file_path = '/var/www/html/ppg/otafiles/' + folder_name
+				cloud_url = '/ppg/otafiles/' + folder_name
+				file_path_list = os.listdir(file_path)
+			except:
+				return jsonify({"success": 0, "message": "enter valid folder_name "})
+
+			get_data = database.get_otafile(folder_name)
+			final_data=[]
+			for i in file_path_list:
+				final_data.append(cloud_url+'/'+i)
+
+		else: #get latest files only
+			get_data = database.get_latest_otafile()
+			del(get_data[0]['_id'])
+			# file_path = 'F:/Office Work/Helyxon/Environment/PPG/' + folder_name 
+			file_path = '/var/www/html/ppg/otafiles/' + get_data[0]['folder_name']
+			cloud_url = '/ppg/otafiles/' + get_data[0]['folder_name']
+			file_path_list = os.listdir(file_path)
+			
+			final_data=[]
+			for i in file_path_list:
+				final_data.append(cloud_url+'/'+i)
+		
+		final_json={"ota_data":get_data,"file_path":final_data}
+		return jsonify({"success": 1, "message": final_json})
+
+	except Exception as e:
+		print("ee:", e)
+		return jsonify({"success": 0, "message": "unable to get file"})
+
+#get ota files list
+@service_url.route("/get/otafiles/list", methods=['GET'])
+@account
+def get_otafiles_list():
+	try:
+		get_data = database.get_latest_otafile_list()
+		final_data=[]
+		for i in get_data:
+			del(i['_id'])
+
+		return jsonify({"success": 1, "message": get_data})
+
+	except Exception as e:
+		print("ee:", e)
+		return jsonify({"success": 0, "message": "unable to get file"})
+
+
+#create_patient_  bp using c-library models
+@service_url.route("/estimate/patient/clib/bp", methods=['POST'])
+@account
+def estimate_patient_clib_bp():
+	try:
+		if request.method == 'POST':
+
+			if 'file' not in request.files:
+				return jsonify({"success":0,"message":"no file part"})
+
+			file = request.files['file']
+
+			print("file:",file)
+
+			if file.filename == '':
+				return jsonify({"success":1,"message":"no selected file"})
+
+			print("file.filename:",file.filename)
+			
+			if file:
+				# save_path = 'F:/Office Work/Helyxon/Environment/PPG/C-Library/exec/pre_denoise/' + file.filename
+				save_path = '/home/PPG-Python/ppg/C-Library/exec/pre_denoise/' + file.filename
+				print("save_path:",save_path)
+				file.save(save_path)
+
+			record_name= request.form.get("record_name",None)
+			sampling_frequency= request.form.get("sampling_frequency",None)
+			analysis_flag= request.form.get("analysis_flag",None)
+			data_duration= request.form.get("data_duration",None)
+			de_noise_flag= request.form.get("de_noise_flag",None)
+
+			# Set the LD_LIBRARY_PATH environment variable
+			set_library = os.environ['LD_LIBRARY_PATH'] = '/home/PPG-Python/ppg/C-Library/exec/'
+
+			# Define the command to run (indise exec folder)
+			# command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2S', str(file.filename), '/home/PPG-Python/ppg/C-Library/exec/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag)]
+
+			command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2S', '/home/PPG-Python/ppg/C-Library/exec/pre_denoise/'+str(file.filename), '/home/PPG-Python/ppg/C-Library/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag)]
+
+			result = subprocess.run(command, capture_output=True, text=True)
+			print("result.stdout:",result.stdout)
+			print("result.stderr:",result.stderr)
+
+			denoise_json_file = '/home/PPG-Python/ppg/C-Library/exec/post_denoise/'+record_name+'_RecSession.json'
+			denoise_csv_file = '/home/PPG-Python/ppg/C-Library/exec/post_denoise/'+record_name+'_DenoiseData.csv'
+			denoise_csv = str(csv_to_bytes(denoise_csv_file))
+			print("denoise_csv:",denoise_csv,type(denoise_csv))
+
+			with open(denoise_json_file, 'r') as denoise_file:
+				data = json.load(denoise_file)  # Load JSON data from the file
+
+
+			denoise_data = {"csv_byte_data":denoise_csv,"json_data:",data}
+
+			return jsonify({"success":1,"message":denoise_data})
+
+	except Exception as e:
+		print("ee:",e)
+		return jsonify({"success":0,"message":"unable to estimate"})
+
+def csv_to_bytes(file_path):
+	"""
+	Convert a CSV file to a byte stream.
+
+	:param file_path: Path to the CSV file
+	:return: Byte data of the CSV file
+	"""
+	with open(file_path, 'rb') as file:
+		# Read the entire file content as bytes
+		byte_data = file.read()
+	return byte_data
