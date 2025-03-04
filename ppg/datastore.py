@@ -3,6 +3,8 @@ from pymongo.mongo_client import MongoClient
 import urllib.request
 import urllib.parse
 from pymongo.server_api import ServerApi
+from datetime import datetime
+from collections import Counter
 #config for the Mongodb
 # client = MongoClient("mongodb://localhost:27017/")
 # client = MongoClient("mongodb://64.227.138.214:27017/") #production digitalocean
@@ -291,11 +293,12 @@ def get_patient_healthrecord(uhid):
 	collection = db[collection_name]
 
 	search_query = {"uhid":uhid, "is_active":True}
-	print("search_query:",search_query)
 	profile_data = collection.find(search_query,{'_id':0})
 	
 	arr_data = []
 	for x in profile_data:
+		if 'observation_per_visit' not in x:
+			x['observation_per_visit']=3
 		arr_data.append(x)
 
 	return arr_data
@@ -309,7 +312,7 @@ def update_patient_healthrecord(input_data):
 	collection = db[collection_name]
 
 	search_query = {"uhid":input_data['uhid'] }
-	newValues = {"$set": {"health_status":input_data['health_status'],'medical_history':input_data['medical_history'],"consent_obtained":input_data['consent_obtained'],"calibration_needed":input_data['calibration_needed'],'calibration_protocol':input_data['calibration_protocol'],"chief_complaint":input_data['chief_complaint'] }}
+	newValues = {"$set": {"health_status":input_data['health_status'],'medical_history':input_data['medical_history'],"consent_obtained":input_data['consent_obtained'],"calibration_needed":input_data['calibration_needed'],'calibration_protocol':input_data['calibration_protocol'],"observation_per_visit":input_data['observation_per_visit'],"chief_complaint":input_data['chief_complaint'] }}
 
 	result = collection.update_one(search_query,newValues)
 
@@ -642,6 +645,28 @@ def get_patient_measurement(uhid):
 
 	return 'success'
 
+def get_patient_last_measurement(uhid):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_measurement'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	search_query = {"uhid":uhid, "is_active":True}
+	# profile_data = collection.find(search_query,{'_id':0}).sort("visitid", -1).limit(1)
+	profile_data = collection.find(search_query,{'_id':0})
+	arr_data = list(profile_data)
+
+	if not arr_data:
+		return None
+
+	visit_ids = [int(item['visitid']) for item in arr_data]
+	max_visit_id = max(visit_ids)
+
+	search_query_2 = {"uhid":uhid,"visitid":max_visit_id, "is_active":True}
+	profile_data = collection.find(search_query_2,{'_id':0})
+	arr_data = list(profile_data)
+	return arr_data
+
 def get_patient_measurement_report(from_date, to_date, uhid):
 	dbname = 'ppg'
 	collection_name = 'ppg_patient_measurement'
@@ -669,6 +694,93 @@ def get_measurement_patient_list(from_date, to_date):
 	collection = db[collection_name]
 	list_data =  collection.distinct("uhid", {"measured_date": {"$gte": from_date, "$lte": to_date}})
 	return list_data
+
+def get_registered_patient_list(from_date, to_date):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_demographics'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	if isinstance(from_date, str):
+		from_date = datetime.strptime(from_date, "%Y-%m-%d")
+	if isinstance(to_date, str):
+		to_date = datetime.strptime(to_date, "%Y-%m-%d")
+		to_date = to_date.replace(hour=23, minute=59, second=59)	
+
+	list_data =  collection.distinct("uhid", {"created_at": {"$gte": from_date, "$lte": to_date}})
+	return list_data
+
+def get_measurement_date_list(uhid,from_date, to_date):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_measurement'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	if isinstance(from_date, str):
+		from_date = datetime.strptime(from_date, "%Y-%m-%d")
+		from_date1 = from_date.replace(hour=0, minute=0, second=0)
+	if isinstance(to_date, str):
+		to_date = datetime.strptime(to_date, "%Y-%m-%d")
+		to_date1 = to_date.replace(hour=23, minute=59, second=59)
+
+	list_data =  collection.find({"uhid": uhid})	
+	total_dump = list(list_data)
+
+
+	list_data_count=len(list(list_data))
+
+	completed_patient=False
+
+	dates = [entry["created_at"].strftime('%Y-%m-%d') for entry in total_dump]
+	date_counts = Counter(dates)
+	result = [{"date": date, "count": count} for date, count in date_counts.items()]
+
+	#unique_measurement_status == True: #completed all count -- completed_patient true
+	#unique_measurement_status == False: #completed half and followup needed -- completed_patient false
+
+	# each visit has 3 record if total is 6 then it completed, else it should comes under followup needed eg. for consicutive days of 2,2,2, not completed
+	# first visit alone has 6 record if total is 6  -- followup needed
+
+	if len(result) == 1: #same date
+		completed_patient=False
+		
+	else: #different date
+		get_visit_count = 3#int(get_patient_healthrecord(uhid)[0]['observation_per_visit'])		
+		min_2date_count = 0
+		for i in result:
+			if int(i['count']) >= get_visit_count:
+				
+				if min_2date_count <= 2:
+					min_2date_count += 1
+					completed_patient=True
+					break
+			else:
+				completed_patient=False
+				break
+
+	list_data_count = len(total_dump)
+
+	return completed_patient,list_data_count,dates,result
+
+def get_total_measurement_data(from_date, to_date):
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_measurement'
+	db = client[dbname]
+	collection = db[collection_name]
+
+	if isinstance(from_date, str):
+		from_date = datetime.strptime(from_date, "%Y-%m-%d")
+	if isinstance(to_date, str):
+		to_date = datetime.strptime(to_date, "%Y-%m-%d")
+
+	from_date = from_date.replace(hour=0, minute=0, second=0)
+	to_date = to_date.replace(hour=23, minute=59, second=59)
+	
+	search_query = {"created_at": {"$gte": from_date, "$lte": to_date}}
+	list_data = collection.find(search_query, {'_id': 0})
+	result = list(list_data)
+
+	return result
 
 def update_patient_measurement(input_data):
 	db_name = 'ppg'
@@ -835,6 +947,8 @@ def get_calibrationprotocol(query_type,user_name,calibration_id):
 
 	final_result = []
 	for i in result:
+		if 'observation_per_visit' not in i:
+				i['observation_per_visit']=3
 		final_result.append(i)
 
 	return final_result
@@ -939,6 +1053,8 @@ def get_adminprotocol(query_type,user_name,calibration_id):
 
 	final_result = []
 	for i in result:
+		if 'observation_per_visit' not in i:
+			i['observation_per_visit']=3
 		final_result.append(i)
 
 	return final_result
@@ -951,7 +1067,7 @@ def update_adminprotocol(input_data):
 
 	search_query = {"id":input_data['id'],"user_name":input_data['user_name'] }
 
-	newValues = {"$set": {"modified_at":input_data['modified_at'],"calibration_protocol_name":input_data['calibration_protocol_name'],"calibration":input_data['calibration']}}
+	newValues = {"$set": {"modified_at":input_data['modified_at'],"calibration_protocol_name":input_data['calibration_protocol_name'],"calibration":input_data['calibration'],"observation_per_visit":input_data['observation_per_visit']}}
 
 	result = collection.update_one(search_query,newValues)
 
@@ -1113,3 +1229,42 @@ def get_encrtpted_data(input_data):
 		final_result.append(i)
 
 	return final_result
+
+
+
+def get_dulicate_dump():
+	dbname = 'ppg'
+	collection_name = 'ppg_patient_measurement'
+	db = client[dbname]
+	collection = db[collection_name]
+	data = collection.find({'_id':0})  # Retrieve logs from MongoDB
+	return data
+
+def create_logs_data(input_data):
+	dbname = 'ppg'
+	collection_name = 'fluentd_logs'
+	db = client[dbname]
+	collection = db[collection_name]
+	logs = collection.insert_one(input_data)
+	return logs
+
+
+def get_logs_dupmdata(input_data):
+	dbname = 'ppg'
+	collection_name = 'fluentd_logs'
+	db = client[dbname]
+	collection = db[collection_name]
+	logs = collection.find()  # Retrieve logs from MongoDB
+
+	return logs
+
+
+
+def get_logs_data(input_data):
+	dbname = 'ppg'
+	collection_name = 'fluentd_logs'
+	db = client[dbname]
+	collection = db[collection_name]
+	logs = collection.find()  # Retrieve logs from MongoDB
+
+	return logs
