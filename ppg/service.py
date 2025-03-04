@@ -20,6 +20,9 @@ from urllib.parse import unquote
 import requests
 from bson import ObjectId
 from ast import literal_eval
+# from packaging import version
+from dateutil.relativedelta import relativedelta
+
 
 service_url = Blueprint('service_url', __name__)
 PPG_COMPUTE_SERVER = 'http://13.233.206.156:5000/service'
@@ -102,7 +105,10 @@ def create_patient_profile():
 			if 'chief_complaint' not in input_json:
 				input_json['chief_complaint']=""
 
-			input_data2={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time,"patient_profile_id":input_data['id'], "uhid":input_json['uhid'], "health_status":input_json['health_status'],'medical_history':input_json['medical_history'],"consent_obtained":input_json['consent_obtained'],"calibration_needed":input_json['calibration_needed'],'calibration_protocol':input_json['calibration_protocol'],"chief_complaint":input_json['chief_complaint'],"is_active":True,"notes":input_json['notes']}
+			if 'observation_per_visit' not in input_json:
+				input_json['observation_per_visit']=3
+
+			input_data2={"id":str(uuid.uuid4()), "created_at":current_time, "modified_at":current_time,"patient_profile_id":input_data['id'], "uhid":input_json['uhid'], "health_status":input_json['health_status'],'medical_history':input_json['medical_history'],"consent_obtained":input_json['consent_obtained'],"calibration_needed":input_json['calibration_needed'],'calibration_protocol':input_json['calibration_protocol'],"observation_per_visit":input_json["observation_per_visit"],"chief_complaint":input_json['chief_complaint'],"is_active":True,"notes":input_json['notes']}
 			create_health_data=database.create_patient_healthrecord(input_data2)
 
 
@@ -248,8 +254,10 @@ def get_patient_profile():
 		try:
 			health_record=get_patienthealth_record(uhid)
 			get_profile[0]['health_record']=health_record[0]
+			get_profile[0]['observation_per_visit']=health_record[0]['get_patienthealth_record']
 		except Exception as e:
 			get_profile[0]['health_record']={}
+			get_profile[0]['observation_per_visit']=3
 
 		try:
 			site_details=database.get_patient_sitedetails(get_profile[0]['id'])
@@ -317,8 +325,10 @@ def get_patient_name_search():
 			try:
 				health_record=get_patienthealth_record(uhid)
 				i['health_record']=health_record[0]
+				get_profile[0]['observation_per_visit']=health_record[0]['get_patienthealth_record']
 			except Exception as e:
 				i['health_record']={}
+				get_profile[0]['observation_per_visit']=3
 
 			try:
 				site_details=database.get_patient_sitedetails(i['id'])
@@ -405,6 +415,9 @@ def update_patient_health_record():
 		if 'notes' not in input_json:
 			input_json['notes']=""
 
+		if 'observation_per_visit' not in input_json:
+			input_json['observation_per_visit']=3
+			
 		try:
 			url = PPG_COMPUTE_SERVER+'/update/patient/health/record'
 			headers = {
@@ -419,7 +432,7 @@ def update_patient_health_record():
 			#return jsonify({"success":0,"message":"unable to updae"})
 
 		if database.check_patient_healthrecord(input_json['uhid']) == 1:
-			input_data={"modified_at":current_time, "uhid":input_json['uhid'], "health_status":input_json['health_status'],'medical_history':input_json['medical_history'],"consent_obtained":input_json['consent_obtained'],"calibration_needed":input_json['calibration_needed'],'calibration_protocol':input_json['calibration_protocol'],"chief_complaint":input_json['chief_complaint'],"notes":input_json['notes']}
+			input_data={"modified_at":current_time, "uhid":input_json['uhid'], "health_status":input_json['health_status'],'medical_history':input_json['medical_history'],"consent_obtained":input_json['consent_obtained'],"calibration_needed":input_json['calibration_needed'],'calibration_protocol':input_json['calibration_protocol'],'observation_per_visit':input_json['observation_per_visit'],"chief_complaint":input_json['chief_complaint'],"notes":input_json['notes']}
 			update_data=database.update_patient_healthrecord(input_data)
 		else:
 			return jsonify({"success":0,"message":"record not exist"})
@@ -1617,7 +1630,20 @@ def upload_ppg_csv_file():
 				save_path = '/home/PPG-Python/ppg_files/csv/' + file.filename
 				
 				file.save(save_path)
-				return jsonify({"success":1,"message":"file uploaded successfully","filename":str(file.filename)})
+
+			file_size = file.tell()
+			try:
+				url = PPG_COMPUTE_SERVER + "/upload/ppg/csv/file/trail"
+
+				# Open the saved file in binary mode and send it
+				with open(save_path, 'rb') as f:
+					files = {'file': (file.filename, f, 'application/octet-stream')}
+					response = requests.post(url, files=files)
+					print("Response:", response.content)
+			except Exception as e:
+				print("Error:", e)
+
+		return jsonify({"success":1,"message":"file uploaded successfully","filename":str(file.filename)})
 
 	except Exception as e:
 		print("ee:",e)
@@ -1672,6 +1698,10 @@ def estimate_patient_bp():
 			modelselect= str(request.form.get("modelselect"))
 			testid, extension = os.path.splitext(file.filename)
 
+			# app_version= request.form.get("app_version",'1.0.2.64')
+			# app_version = version.parse(app_version)
+			# version_to_check = version.parse('1.0.2.64')
+
 			# Read Reference SBP and DBP, Gender, HR
 			try:
 				referenceSBP = int(request.form.get("referenceSBP"))
@@ -1710,6 +1740,11 @@ def estimate_patient_bp():
 
 			result = onnx_model.estimateBP(testid, save_path, samplingf, modelselect, referenceSBP, referenceDBP, heartRate, gender, sqiInfo, bpLogicInfo, directionInfo, durationInfo)
 			result = json.loads(result)
+
+			# if app_version <= version_to_check: #old version
+			# 	return jsonify({"success":1,"message":result})
+			# else:
+			# 	pass
 			
 			return jsonify({"success":1,"message":result})
 
@@ -1736,6 +1771,8 @@ def create_calibration_protocol():
 		get_profile=database.get_operator_demographics(input_data['user_name'],None)
 
 		if len(get_profile) != 0:
+			if 'observation_per_visit' not in input_data:
+				input_data['observation_per_visit']=3
 			create_data=database.create_calibrationprotocol(input_data)
 			return jsonify({"success":1,"message":"created successfully"})
 		else:
@@ -1760,6 +1797,8 @@ def create_calibration_protocol_trail():
 		get_profile=database.get_operator_demographics(input_json['user_name'],None)
 
 		if len(get_profile) != 0:
+			if 'observation_per_visit' not in input_json:
+				input_json['observation_per_visit']=3
 			create_data=database.create_calibrationprotocol(input_json)
 			return jsonify({"success":1,"message":"created successfully"})
 		else:
@@ -1823,6 +1862,8 @@ def update_calibration_protocol():
 		get_profile = database.get_operator_demographics(input_json['user_name'], None)
 		if len(get_profile) != 0:
 			input_json.update({"modified_at": datetime.now()})
+			if 'observation_per_visit' not in input_json:
+				input_json['observation_per_visit']=3
 
 			if database.check_calibrationprotocol(input_json['user_name'], input_json['id']) == 1:
 				update_data = database.update_calibrationprotocol(input_json)
@@ -1866,6 +1907,8 @@ def update_calibration_protocol_trail():
 			input_json.update({"modified_at": datetime.now()})
 
 			if database.check_calibrationprotocol(input_json['user_name'], input_json['id']) == 1:
+				if 'observation_per_visit' not in input_json:
+					input_json['observation_per_visit']=3
 				update_data = database.update_calibrationprotocol(input_json)
 				return jsonify({"success": 1, "message": "updated successfully"})
 			else:
@@ -2017,6 +2060,10 @@ def create_admin_protocol():
 		get_profile=database.get_operator_demographics(input_data['user_name'],None)
 
 		if len(get_profile) != 0:
+			
+			if 'observation_per_visit' not in input_data:
+				input_data['observation_per_visit']=3
+
 			create_data=database.create_adminprotocol(input_data)
 			return jsonify({"success":1,"message":"created successfully"})
 		else:
@@ -2039,6 +2086,10 @@ def create_admin_protocol_trail():
 
 		input_data = {"id":input_json['id'],"created_at":datetime.now(), "modified_at":datetime.now()}
 		input_data.update(input_json)
+
+		if 'observation_per_visit' not in input_data:
+			input_data['observation_per_visit']=3
+
 		get_profile=database.get_operator_demographics(input_data['user_name'],None)
 
 		if len(get_profile) != 0:
@@ -2082,6 +2133,9 @@ def update_admin_protocol():
 		if len(get_profile) != 0:
 			input_json.update({"modified_at": datetime.now()})
 
+			if 'observation_per_visit' not in input_json:
+				input_json['observation_per_visit']=3
+
 			if database.check_adminprotocol(input_json['user_name'], input_json['id']) == 1:
 				update_data = database.update_adminprotocol(input_json)
 				return jsonify({"success": 1, "message": "updated successfully"})
@@ -2108,6 +2162,9 @@ def update_admin_protocol_trail():
 		get_profile = database.get_operator_demographics(input_json['user_name'], None)
 		if len(get_profile) != 0:
 			input_json.update({"modified_at": datetime.now()})
+
+			if 'observation_per_visit' not in input_json:
+				input_json['observation_per_visit']=3
 
 			if database.check_adminprotocol(input_json['user_name'], input_json['id']) == 1:
 				update_data = database.update_adminprotocol(input_json)
@@ -2152,6 +2209,10 @@ def get_patient_measurement_report():
 			for i in patient_list:
 				if not i.startswith("NH"):
 					continue
+
+				if i.startswith("BH"):
+					continue
+
 				patient_data=patient_measurement_data(from_date,to_date,i)
 				final_data.append(patient_data)
 
@@ -2162,9 +2223,49 @@ def get_patient_measurement_report():
 			if 'measurement' in i:
 				for j in i['measurement']:
 					if 'devicedetails' in j:
-						j['devicedetails']=json.loads(j['devicedetails'])
+						if type(j['devicedetails']) != dict:
+							j['devicedetails']=json.loads(j['devicedetails'])
 
 		return jsonify({"success":1,"message":final_data})
+	except Exception as e:
+		print("e15:",e)
+		return jsonify({"success":0,"message":"unable to get"})
+
+#get_patient measurement data report 
+@service_url.route("/get/patient/last/measurement", methods=['GET'])
+# @account
+def get_patient_last_measurement_report():
+	try:
+		uhid=request.args.get('uhid',None)
+		patient_data=database.get_patient_last_measurement(uhid)
+		return jsonify({"success":1,"message":patient_data})
+	except Exception as e:
+		print("e5:",e)
+		return jsonify({"success":0,"message":"unable to get"})
+	
+
+#get_patient measurement data report 
+@service_url.route("/get/patient/duplicate/measurement", methods=['GET'])
+# @account
+def get_duplicate_measurement_report():
+	try:
+		final_data=[]
+		patient_data=database.get_dulicate_dump()
+		count=0
+		for i in patient_data:
+			if not i['uhid'].startswith("NH"):
+					continue
+
+			if i['uhid'].startswith("BH"):
+				continue
+			if 'recordingstarttime' in i and 'recordingendtime' in i:
+				if i['recordingstarttime']==i['recordingendtime']:
+					del(i['_id'])
+					count+=1
+					
+					final_data.append(i)
+
+		return jsonify({"success":1,"message":list(final_data)})
 	except Exception as e:
 		print("e5:",e)
 		return jsonify({"success":0,"message":"unable to get"})
@@ -2194,11 +2295,12 @@ def get_patient_measurement_report_trail():
 			if 'measurement' in i:
 				for j in i['measurement']:
 					if 'devicedetails' in j:
-						j['devicedetails']=json.loads(j['devicedetails'])
+						if type(j['devicedetails']) != dict:
+							j['devicedetails']=json.loads(j['devicedetails'])
 
 		return jsonify({"success":1,"message":final_data})
 	except Exception as e:
-		print("e5:",e)
+		print("e51:",e)
 		return jsonify({"success":0,"message":"unable to get"})
 
 def patient_measurement_data(from_date,to_date,uhid):
@@ -2214,8 +2316,29 @@ def patient_measurement_data(from_date,to_date,uhid):
 				if "recordingstarttime" not in i:
 					i["recordingstarttime"]=""
 
-				if "recordingendtime" not in i:
-					i["recordingendtime"]=i["created_at"]
+				if "recordingendtime" not in i or i["recordingendtime"]=="":
+					formatted_time = i["created_at"].strftime("%d-%m-%YT%I:%M:%S.") + str(i["created_at"].microsecond)[:3] + i["created_at"].strftime(" %p").lower()
+					i["recordingendtime"]=str(formatted_time)
+
+				try:
+					new_data_to_add = []
+					if 'devicedetails' in i or 'estimatedres' in i or 'gtbp' in i or 'refbp' in i:
+						new_data = {}
+						if type(i['devicedetails'])==str:
+							i['devicedetails'] = json.loads(i['devicedetails'])
+
+						for key,value in i.items():
+							if isinstance(value,dict):
+								for key1,value1 in value.items():
+									new_data = {key1:value1}
+									new_data_to_add.append(new_data)
+
+						for new_data in new_data_to_add:
+							i.update(new_data)
+
+				except Exception as e:
+					print("measurement err:",e)
+
 		except:
 			pass
 		try:
@@ -2226,10 +2349,21 @@ def patient_measurement_data(from_date,to_date,uhid):
 
 		try:
 			health_record=get_patienthealth_record(uhid)
+			if health_record[0]['health_status']=='Select Health Status':
+				health_record[0]['health_status']=""
+
 			patient_data['health_record']=health_record[0]
+			patient_data.update(health_record[0])
 		except Exception as e:
 			print("e:",e)
 			patient_data['health_record']={}
+
+		try:
+			vital_data = database.get_patient_vitals(uhid)[0]
+			# Flattening vital_details
+			patient_data.update(vital_data)
+		except Exception as e:
+			print("Error fetching vitals:", e)
 
 		try:
 			# uhid =encrypt_raw_data(uhid) #uhid encryption
@@ -2296,6 +2430,209 @@ def patient_measurement_data(from_date,to_date,uhid):
 	except Exception as e:
 		print("e5:",e)
 		return {}
+
+#execution_summary_report
+@service_url.route("/execution/summary/report", methods=['GET'])
+# @account
+def execution_summary_report():
+	try:
+		from_date=request.args.get('from_date',None)
+		to_date=request.args.get('to_date',None)
+		compute_server=request.args.get('compute_server',0)
+
+		if from_date== None:
+			from_date = '2021-01-01'
+
+		if to_date== None:
+			to_date = str(datetime.now().date())
+
+		get_patient=database.get_registered_patient_list(from_date,to_date)#get list of measured patient uhid for selected date
+
+		from_date1 = datetime.strptime(from_date, "%Y-%m-%d")
+		to_date1 = datetime.strptime(to_date, "%Y-%m-%d")
+
+		# total_measured_episodes = database.get_total_measurement_data(from_date1, to_date1)
+
+		total_male=0
+		total_female=0
+		total_patient=0
+
+		total_measured_episodes_count = 0#len(total_measured_episodes)0
+
+		completed_measurement_count = 0
+		incompleted_measurement_count = 0
+
+		prehypertension = 0
+		prehypertension_male = 0
+		prehypertension_female = 0
+		
+		hypertension_stage1 = 0	
+		hypertension_stage1_male = 0
+		hypertension_stage1_female = 0
+		
+		hypertension_stage2 = 0
+		hypertension_stage2_male = 0
+		hypertension_stage2_female = 0
+
+		normal = 0
+		normal_male = 0
+		normal_female = 0
+
+		Group_35_45=0
+		Group_46_55=0
+		Group_56_65=0
+		Group_66_75=0
+		Group_above_75=0
+		Group_below_35=0
+
+		lost_to_followup=0
+
+		for uhid in get_patient:
+			if compute_server == 0:
+				if not uhid.startswith("NH"):
+					continue
+
+			measurement_data = database.get_measurement_date_list(uhid,from_date1, to_date1)
+			subject_measurement_status = measurement_data[0]
+			total_measured_episodes_count += measurement_data[1]
+			patient_data = database.get_patient_demographics(uhid,None,None,None)
+
+			try:
+				#Condition 1 : Subjects Registered but no data available, Registration is completed one month from the current date.
+				
+				if subject_measurement_status == False:
+					current_date = datetime.now()
+					one_month_ago = current_date - relativedelta(months=1)
+					patient_account_created = patient_data[0]['created_at']
+					date_counts = measurement_data[1]
+					ppg_recods = measurement_data[2]
+					date_grouping = measurement_data[3]
+					# print("uhid : ",uhid,", date_counts:",date_counts)
+					# print("uhid : ",uhid,", ppg_recods:",ppg_recods)
+					# print("uhid : ",uhid,", date_grouping:",date_grouping)
+					
+					if date_counts == 0:
+						if one_month_ago > patient_account_created:
+							lost_to_followup += 1
+						else:
+							incompleted_measurement_count+=1
+
+					#Condition 2 : Subjects having less than 6 records,  Last PPG record is recorded one month ago from the current date.
+
+					elif date_counts < 6 and date_counts != 0:
+
+						org_date = list(set(ppg_recods))
+						org_date = [datetime.strptime(date, "%Y-%m-%d") for date in org_date]
+
+						# Sort in reverse order
+						org_date.sort(reverse=True)
+						last_ppg_created = org_date[0]
+
+						if one_month_ago > last_ppg_created:
+							lost_to_followup += 1
+						else:
+							incompleted_measurement_count+=1
+
+					else:
+						#if a subject have more than 2 visit then if they completed atleast each 3 recors for 2 visit it considerd as completed else its incompleted
+						min_2date_count = 0
+						for i in date_grouping:
+							if i['count'] >= 3:
+								min_2date_count+=1
+
+							if min_2date_count <=2 :
+								break
+
+						if min_2date_count==2:
+							completed_measurement_count += 1
+						else:
+							incompleted_measurement_count += 1
+				else:
+					completed_measurement_count += 1
+
+			except Exception as e:
+				print("e:",e)
+
+			if len(patient_data)==0:
+				continue
+			patient_data = patient_data[0]
+			patient_gender = patient_data['gender']
+
+			if patient_gender.lower() == 'male':
+				total_male +=1
+			else:
+				total_female +=1
+
+
+			if 35 <= int(patient_data['age']) <= 45:
+				Group_35_45 += 1
+			elif 46 <= int(patient_data['age']) <= 55:
+				Group_46_55 += 1
+			elif 56 <= int(patient_data['age']) <= 65:
+				Group_56_65 += 1
+			elif 66 <= int(patient_data['age']) <= 75:
+				Group_66_75 += 1
+			elif 75 <= int(patient_data['age']):
+				Group_above_75 += 1
+			elif 35 >= int(patient_data['age']):
+				Group_below_35 += 1
+				
+
+			# if subject_measurement_status == True: #completed all count
+			# 	completed_measurement_count += 1
+			# else: #completed half and followup needed
+			# 	# if date_counts !=0:
+			# 	incompleted_measurement_count += 1
+
+			total_patient+=1
+
+			get_health_data = database.get_patient_healthrecord(uhid)
+			get_health_status = get_health_data[0]['health_status']
+
+			if get_health_status == 'Prehypertension':
+				prehypertension += 1
+
+				if patient_gender == 'male':
+					prehypertension_male +=1
+				else:
+					prehypertension_female +=1
+
+			elif get_health_status == 'Stage 1 hypertension':
+				hypertension_stage1 += 1
+				
+				if patient_gender == 'male':
+					hypertension_stage1_male +=1
+				else:
+					hypertension_stage1_female +=1
+				
+
+			elif get_health_status == 'Stage 2 hypertension':
+				hypertension_stage2 += 1
+			
+				if patient_gender == 'male':
+					hypertension_stage2_male +=1
+				else:
+					hypertension_stage2_female +=1
+
+			elif get_health_status == 'Normal':
+				normal += 1
+			
+				if patient_gender == 'male':
+					normal_male +=1
+				else:
+					normal_female +=1
+
+
+			# break
+
+		final_result = {"unique_measurement_count":completed_measurement_count,"repeat_measurement_count":incompleted_measurement_count,"total_episodes_count":total_measured_episodes_count,"total_patients_count":total_patient,"total_male_count":total_male,"total_female_count":total_female,"upcomimg_unique_measurement_count":incompleted_measurement_count,"prehypertension":prehypertension,"hypertension_stage1":hypertension_stage1,"hypertension_stage2":hypertension_stage2,
+		"prehypertension_male":prehypertension_male,"prehypertension_female":prehypertension_female,"hypertension_stage1_male":hypertension_stage1_male,"hypertension_stage1_female":hypertension_stage1_female,"hypertension_stage2_male":hypertension_stage2_male,"hypertension_stage2_female":hypertension_stage2_female,"normal":normal,"normal_male":normal_male,"normal_female":normal_female,"group_35_45":Group_35_45,"group_46_55":Group_46_55,"group_56_65":Group_56_65,"group_66_75":Group_66_75,"lost_to_followup":lost_to_followup,"group_above_75":Group_above_75,"group_below_35":Group_below_35}
+
+		return jsonify({"success":1,"message":final_result})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to get report"})
 
 #upload ota files
 @service_url.route("/upload/otafiles", methods=['POST'])
@@ -2474,11 +2811,23 @@ def estimate_patient_clib_bp():
 			data_duration= request.form.get("data_duration",None)
 			de_noise_flag= int(request.form.get("de_noise_flag",0))
 			stitch_flag= int(request.form.get("stitch_flag",0))
+			# app_version= request.form.get("app_version",'1.0.2.64')
+			# app_version = version.parse(app_version)
+			# version_to_check = version.parse('1.0.2.64')
 
 			# Set the LD_LIBRARY_PATH environment variable
 			set_library = os.environ['LD_LIBRARY_PATH'] = '/home/PPG-Python/ppg/C-Library/exec/'
 
-			command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.2.1S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag)]
+			# if app_version <= version_to_check: #old version
+
+			# 	command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.2S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag)]
+
+			# else: #new version for new clib
+
+			# 	normalization_technique= int(request.form.get("normalization_technique",1))
+			# 	command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.3S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag), str(normalization_technique)]
+
+			command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.2S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag)]
 
 			print("command:",command)
 
@@ -2695,4 +3044,51 @@ def get_sample():
 	except Exception as e:
 		print("e5:",e)
 		return jsonify({"success":0,"message":"unable to get"})
-	
+
+
+@service_url.route('/log', methods=['POST'])
+def create_log():
+	data = request.get_json()
+	if data:
+		log_entry = {
+			'priority': data.get('priority'),
+			'tag': data.get('tag'),
+			'message': data.get('message'),
+			'timestamp': datetime.utcnow()  # Add timestamp for each log
+		}
+
+		# Insert log into MongoDB
+		create_record = database.create_logs_data(log_entry)
+		return jsonify({"message": "Log stored successfully"}), 201
+	else:
+		return jsonify({"message": "Invalid data"}), 400
+
+@service_url.route('/logs/dump', methods=['GET'])
+def get_logs_dump():
+
+	logs = database.get_logs_dupmdata(None)
+	log_list = []
+	for log in logs:
+		log['_id'] = str(log['_id'])  # Convert ObjectId to string for JSON compatibility
+		log_list.append(log)
+	return jsonify(log_list)
+
+
+@service_url.route('/logs', methods=['GET'])
+def get_logs():
+	priority = request.args.get('priority')
+	tag = request.args.get('tag')
+
+	query = {}
+	if priority:
+		query['priority'] = int(priority)
+	if tag:
+		query['tag'] = tag
+
+	logs = database.get_logs_data(query)
+	log_list = []
+
+	for log in logs:
+		log['_id'] = str(log['_id'])
+		log_list.append(log)
+	return jsonify(log_list)
