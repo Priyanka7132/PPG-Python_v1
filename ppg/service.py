@@ -2487,10 +2487,18 @@ def execution_summary_report():
 
 		lost_to_followup=0
 
+		total_uhid_list = []
+		completed_uhid_list = []
+		incompleted_uhid_list = []
+		lost_uhid_list = []
+
 		for uhid in get_patient:
 			if compute_server == 0:
 				if not uhid.startswith("NH"):
 					continue
+
+			total_uhid_list.append(uhid)
+
 
 			measurement_data = database.get_measurement_date_list(uhid,from_date1, to_date1)
 			subject_measurement_status = measurement_data[0]
@@ -2514,8 +2522,10 @@ def execution_summary_report():
 					if date_counts == 0:
 						if one_month_ago > patient_account_created:
 							lost_to_followup += 1
+							lost_uhid_list.append(uhid)
 						else:
 							incompleted_measurement_count+=1
+							incompleted_uhid_list.append(uhid)
 
 					#Condition 2 : Subjects having less than 6 records,  Last PPG record is recorded one month ago from the current date.
 
@@ -2530,8 +2540,10 @@ def execution_summary_report():
 
 						if one_month_ago > last_ppg_created:
 							lost_to_followup += 1
+							lost_uhid_list.append(uhid)
 						else:
 							incompleted_measurement_count+=1
+							incompleted_uhid_list.append(uhid)
 
 					else:
 						#if a subject have more than 2 visit then if they completed atleast each 3 recors for 2 visit it considerd as completed else its incompleted
@@ -2545,10 +2557,13 @@ def execution_summary_report():
 
 						if min_2date_count==2:
 							completed_measurement_count += 1
+							completed_uhid_list.append(uhid)
 						else:
 							incompleted_measurement_count += 1
+							incompleted_uhid_list.append(uhid)
 				else:
 					completed_measurement_count += 1
+					completed_uhid_list.append(uhid)
 
 			except Exception as e:
 				print("e:",e)
@@ -2626,7 +2641,8 @@ def execution_summary_report():
 			# break
 
 		final_result = {"unique_measurement_count":completed_measurement_count,"repeat_measurement_count":incompleted_measurement_count,"total_episodes_count":total_measured_episodes_count,"total_patients_count":total_patient,"total_male_count":total_male,"total_female_count":total_female,"upcomimg_unique_measurement_count":incompleted_measurement_count,"prehypertension":prehypertension,"hypertension_stage1":hypertension_stage1,"hypertension_stage2":hypertension_stage2,
-		"prehypertension_male":prehypertension_male,"prehypertension_female":prehypertension_female,"hypertension_stage1_male":hypertension_stage1_male,"hypertension_stage1_female":hypertension_stage1_female,"hypertension_stage2_male":hypertension_stage2_male,"hypertension_stage2_female":hypertension_stage2_female,"normal":normal,"normal_male":normal_male,"normal_female":normal_female,"group_35_45":Group_35_45,"group_46_55":Group_46_55,"group_56_65":Group_56_65,"group_66_75":Group_66_75,"lost_to_followup":lost_to_followup,"group_above_75":Group_above_75,"group_below_35":Group_below_35}
+		"prehypertension_male":prehypertension_male,"prehypertension_female":prehypertension_female,"hypertension_stage1_male":hypertension_stage1_male,"hypertension_stage1_female":hypertension_stage1_female,"hypertension_stage2_male":hypertension_stage2_male,"hypertension_stage2_female":hypertension_stage2_female,"normal":normal,"normal_male":normal_male,"normal_female":normal_female,"group_35_45":Group_35_45,"group_46_55":Group_46_55,"group_56_65":Group_56_65,"group_66_75":Group_66_75,"lost_to_followup":lost_to_followup,"group_above_75":Group_above_75,"group_below_35":Group_below_35,"total_uhid_list":total_uhid_list,"completed_uhid_list":completed_uhid_list,"incompleted_uhid_list":incompleted_uhid_list,"lost_uhid_list":lost_uhid_list
+}
 
 		return jsonify({"success":1,"message":final_result})
 
