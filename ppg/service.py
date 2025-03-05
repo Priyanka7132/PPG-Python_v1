@@ -26,7 +26,7 @@ from dateutil.relativedelta import relativedelta
 
 service_url = Blueprint('service_url', __name__)
 # PPG_COMPUTE_SERVER = 'http://13.233.206.156:5000/service' #aws compute prod server
-PPG_COMPUTE_SERVER = 'http://localhost:5001/service' #digital ocean dev server
+PPG_COMPUTE_SERVER = 'http://localhost:5002/service' #digital ocean dev server
 
 @service_url.route("/")
 def home():
