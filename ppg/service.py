@@ -2746,11 +2746,11 @@ def execution_summary_report_v1():
 			normal_male += get_ppg_mesurement[0]['normal_male']
 			normal_female += get_ppg_mesurement[0]['normal_female']
 
-			Group_35_45 += get_ppg_mesurement[0]['Group_35_45']
-			Group_46_55 += get_ppg_mesurement[0]['Group_46_55']
-			Group_56_65 += get_ppg_mesurement[0]['Group_56_65']
-			Group_66_75 += get_ppg_mesurement[0]['Group_66_75']
-			Group_above_75 += get_ppg_mesurement[0]['Group_above_75']
+			Group_35_45 += get_ppg_mesurement[0]['group_35_45']
+			Group_46_55 += get_ppg_mesurement[0]['group_46_55']
+			Group_56_65 += get_ppg_mesurement[0]['group_56_65']
+			Group_66_75 += get_ppg_mesurement[0]['group_66_75']
+			Group_above_75 += get_ppg_mesurement[0]['group_above_75']
 			Group_below_35 += get_ppg_mesurement[0]['group_below_35']
 
 			lost_to_followup += get_ppg_mesurement[0]['lost_to_followup']
