@@ -25,8 +25,8 @@ from dateutil.relativedelta import relativedelta
 
 
 service_url = Blueprint('service_url', __name__)
-# PPG_COMPUTE_SERVER = 'http://13.233.206.156:5000/service' #aws compute prod server
-PPG_COMPUTE_SERVER = 'http://localhost:5002/service' #digital ocean dev server
+PPG_COMPUTE_SERVER = 'http://13.233.206.156:5000/service' #aws compute prod server
+# PPG_COMPUTE_SERVER = 'http://localhost:5002/service' #digital ocean dev server
 
 @service_url.route("/")
 def home():
@@ -1249,7 +1249,12 @@ def create_patient_measurement():
 				content = ((response.content).decode("utf-8"))
 				print("content:",content)
 			except Exception as e:
-				print("vital ee:",e)		
+				print("vital ee:",e)
+
+			try:
+				save_summery = execution_summary_report_calculation(input_json['uhid'])		
+			except Exception as e:
+				print("ee:",e)
 
 			return jsonify({"success":1,"message":"created successfully"})
 		else:
@@ -2501,7 +2506,7 @@ def execution_summary_report():
 			total_uhid_list.append(uhid)
 
 
-			measurement_data = database.get_measurement_date_list(uhid,from_date1, to_date1)
+			measurement_data = database.get_measurement_date_list(uhid)
 			subject_measurement_status = measurement_data[0]
 			total_measured_episodes_count += measurement_data[1]
 			patient_data = database.get_patient_demographics(uhid,None,None,None)
@@ -2607,7 +2612,7 @@ def execution_summary_report():
 
 			if get_health_status == 'Prehypertension':
 				prehypertension += 1
-
+ 
 				if patient_gender == 'male':
 					prehypertension_male +=1
 				else:
@@ -2650,6 +2655,309 @@ def execution_summary_report():
 	except Exception as e:
 		print("e1:",e)
 		return jsonify({"success":0,"message":"unable to get report"})
+
+
+#execution_summary_report
+@service_url.route("/execution/summary/report/v1", methods=['GET'])
+# @account
+def execution_summary_report_v1():
+	try:
+		from_date=request.args.get('from_date',None)
+		to_date=request.args.get('to_date',None)
+		compute_server=request.args.get('compute_server',0)
+
+		if from_date== None:
+			from_date = '2024-01-01'
+
+		if to_date== None:
+			to_date = str(datetime.now().date())
+
+		get_patient=database.get_registered_patient_list(from_date,to_date)#get list of measured patient uhid for selected date
+
+
+		total_male=0
+		total_female=0
+		total_patient=0
+
+		total_measured_episodes_count = 0#len(total_measured_episodes)0
+
+		completed_measurement_count = 0
+		incompleted_measurement_count = 0
+
+		prehypertension = 0
+		prehypertension_male = 0
+		prehypertension_female = 0
+		
+		hypertension_stage1 = 0	
+		hypertension_stage1_male = 0
+		hypertension_stage1_female = 0
+		
+		hypertension_stage2 = 0
+		hypertension_stage2_male = 0
+		hypertension_stage2_female = 0
+
+		normal = 0
+		normal_male = 0
+		normal_female = 0
+
+		Group_35_45=0
+		Group_46_55=0
+		Group_56_65=0
+		Group_66_75=0
+		Group_above_75=0
+		Group_below_35=0
+
+		lost_to_followup=0
+
+		completed_uhid_list=[]
+		total_uhid_list=[]
+		incompleted_uhid_list=[]
+		lost_uhid_list=[]
+
+		for uhid in get_patient:
+			if compute_server == 0:
+				if not uhid.startswith("NH"):
+					continue
+
+			get_ppg_mesurement = database.get_measurement_summery_data(uhid)
+
+			total_male += get_ppg_mesurement[0]['total_male_count']
+			total_female += get_ppg_mesurement[0]['total_female_count']
+			total_patient += get_ppg_mesurement[0]['total_patients_count']
+
+			total_measured_episodes_count += get_ppg_mesurement[0]['total_episodes_count']
+
+			completed_measurement_count += get_ppg_mesurement[0]['unique_measurement_count']
+			incompleted_measurement_count += get_ppg_mesurement[0]['upcomimg_unique_measurement_count']
+
+			prehypertension += get_ppg_mesurement[0]['prehypertension']
+			prehypertension_male += get_ppg_mesurement[0]['prehypertension_male']
+			prehypertension_female += get_ppg_mesurement[0]['prehypertension_female']
+			
+			hypertension_stage1 += get_ppg_mesurement[0]['hypertension_stage1']
+			hypertension_stage1_male += get_ppg_mesurement[0]['hypertension_stage1_male']
+			hypertension_stage1_female += get_ppg_mesurement[0]['hypertension_stage1_female']
+			
+			hypertension_stage2 += get_ppg_mesurement[0]['hypertension_stage2']
+			hypertension_stage2_male += get_ppg_mesurement[0]['hypertension_stage2_male']
+			hypertension_stage2_female += get_ppg_mesurement[0]['hypertension_stage2_female']
+
+			normal += get_ppg_mesurement[0]['normal']
+			normal_male += get_ppg_mesurement[0]['normal_male']
+			normal_female += get_ppg_mesurement[0]['normal_female']
+
+			Group_35_45 += get_ppg_mesurement[0]['Group_35_45']
+			Group_46_55 += get_ppg_mesurement[0]['Group_46_55']
+			Group_56_65 += get_ppg_mesurement[0]['Group_56_65']
+			Group_66_75 += get_ppg_mesurement[0]['Group_66_75']
+			Group_above_75 += get_ppg_mesurement[0]['Group_above_75']
+			Group_below_35 += get_ppg_mesurement[0]['group_below_35']
+
+			lost_to_followup += get_ppg_mesurement[0]['lost_to_followup']
+
+			completed_uhid_list.extend(get_ppg_mesurement[0]['completed_uhid_list'])
+			total_uhid_list.extend(get_ppg_mesurement[0]['total_uhid_list'])
+			incompleted_uhid_list.extend(get_ppg_mesurement[0]['incompleted_uhid_list'])
+			lost_uhid_list.extend(get_ppg_mesurement[0]['lost_uhid_list'])
+
+		final_result = {"unique_measurement_count":completed_measurement_count,"repeat_measurement_count":incompleted_measurement_count,"total_episodes_count":total_measured_episodes_count,"total_patients_count":total_patient,"total_male_count":total_male,"total_female_count":total_female,"upcomimg_unique_measurement_count":incompleted_measurement_count,"prehypertension":prehypertension,"hypertension_stage1":hypertension_stage1,"hypertension_stage2":hypertension_stage2,
+		"prehypertension_male":prehypertension_male,"prehypertension_female":prehypertension_female,"hypertension_stage1_male":hypertension_stage1_male,"hypertension_stage1_female":hypertension_stage1_female,"hypertension_stage2_male":hypertension_stage2_male,"hypertension_stage2_female":hypertension_stage2_female,"normal":normal,"normal_male":normal_male,"normal_female":normal_female,"group_35_45":Group_35_45,"group_46_55":Group_46_55,"group_56_65":Group_56_65,"group_66_75":Group_66_75,"lost_to_followup":lost_to_followup,"group_above_75":Group_above_75,"group_below_35":Group_below_35,"total_uhid_list":total_uhid_list,"completed_uhid_list":completed_uhid_list,"incompleted_uhid_list":incompleted_uhid_list,"lost_uhid_list":lost_uhid_list}
+
+		return jsonify({"success":1,"message":final_result})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to get report"})
+
+
+def execution_summary_report_calculation(get_patient):
+	try:
+
+		get_patient = [get_patient]
+
+		total_male=0
+		total_female=0
+		total_patient=0
+
+		total_measured_episodes_count = 0#len(total_measured_episodes)0
+
+		completed_measurement_count = 0
+		incompleted_measurement_count = 0
+
+		prehypertension = 0
+		prehypertension_male = 0
+		prehypertension_female = 0
+		
+		hypertension_stage1 = 0	
+		hypertension_stage1_male = 0
+		hypertension_stage1_female = 0
+		
+		hypertension_stage2 = 0
+		hypertension_stage2_male = 0
+		hypertension_stage2_female = 0
+
+		normal = 0
+		normal_male = 0
+		normal_female = 0
+
+		Group_35_45=0
+		Group_46_55=0
+		Group_56_65=0
+		Group_66_75=0
+		Group_above_75=0
+		Group_below_35=0
+
+		lost_to_followup=0
+
+		total_uhid_list = []
+		completed_uhid_list = []
+		incompleted_uhid_list = []
+		lost_uhid_list = []
+
+		for uhid in get_patient:
+
+			total_uhid_list.append(uhid)
+
+			measurement_data = database.get_measurement_date_list(uhid)
+			subject_measurement_status = measurement_data[0]
+			total_measured_episodes_count += measurement_data[1]
+			patient_data = database.get_patient_demographics(uhid,None,None,None)
+
+			try:
+				#Condition 1 : Subjects Registered but no data available, Registration is completed one month from the current date.
+				
+				if subject_measurement_status == False:
+					current_date = datetime.now()
+					one_month_ago = current_date - relativedelta(months=1)
+					patient_account_created = patient_data[0]['created_at']
+					date_counts = measurement_data[1]
+					ppg_recods = measurement_data[2]
+					date_grouping = measurement_data[3]
+					# print("uhid : ",uhid,", date_counts:",date_counts)
+					# print("uhid : ",uhid,", ppg_recods:",ppg_recods)
+					# print("uhid : ",uhid,", date_grouping:",date_grouping)
+					
+					if date_counts == 0:
+						if one_month_ago > patient_account_created:
+							lost_to_followup += 1
+							lost_uhid_list.append(uhid)
+						else:
+							incompleted_measurement_count+=1
+							incompleted_uhid_list.append(uhid)
+
+					#Condition 2 : Subjects having less than 6 records,  Last PPG record is recorded one month ago from the current date.
+
+					elif date_counts < 6 and date_counts != 0:
+
+						org_date = list(set(ppg_recods))
+						org_date = [datetime.strptime(date, "%Y-%m-%d") for date in org_date]
+
+						# Sort in reverse order
+						org_date.sort(reverse=True)
+						last_ppg_created = org_date[0]
+
+						if one_month_ago > last_ppg_created:
+							lost_to_followup += 1
+							lost_uhid_list.append(uhid)
+						else:
+							incompleted_measurement_count+=1
+							incompleted_uhid_list.append(uhid)
+
+					else:
+						#if a subject have more than 2 visit then if they completed atleast each 3 recors for 2 visit it considerd as completed else its incompleted
+						min_2date_count = 0
+						for i in date_grouping:
+							if i['count'] >= 3:
+								min_2date_count+=1
+
+							if min_2date_count <=2 :
+								break
+
+						if min_2date_count==2:
+							completed_measurement_count += 1
+							completed_uhid_list.append(uhid)
+						else:
+							incompleted_measurement_count += 1
+							incompleted_uhid_list.append(uhid)
+				else:
+					completed_measurement_count += 1
+					completed_uhid_list.append(uhid)
+
+			except Exception as e:
+				print("e:",e)
+
+			if len(patient_data)==0:
+				continue
+			patient_data = patient_data[0]
+			patient_gender = patient_data['gender']
+
+			if patient_gender.lower() == 'male':
+				total_male +=1
+			else:
+				total_female +=1
+
+
+			if 35 <= int(patient_data['age']) <= 45:
+				Group_35_45 += 1
+			elif 46 <= int(patient_data['age']) <= 55:
+				Group_46_55 += 1
+			elif 56 <= int(patient_data['age']) <= 65:
+				Group_56_65 += 1
+			elif 66 <= int(patient_data['age']) <= 75:
+				Group_66_75 += 1
+			elif 75 <= int(patient_data['age']):
+				Group_above_75 += 1
+			elif 35 >= int(patient_data['age']):
+				Group_below_35 += 1
+			
+			total_patient+=1
+
+			get_health_data = database.get_patient_healthrecord(uhid)
+			get_health_status = get_health_data[0]['health_status']
+
+			if get_health_status == 'Prehypertension':
+				prehypertension += 1
+ 
+				if patient_gender == 'male':
+					prehypertension_male +=1
+				else:
+					prehypertension_female +=1
+
+			elif get_health_status == 'Stage 1 hypertension':
+				hypertension_stage1 += 1
+				
+				if patient_gender == 'male':
+					hypertension_stage1_male +=1
+				else:
+					hypertension_stage1_female +=1
+				
+
+			elif get_health_status == 'Stage 2 hypertension':
+				hypertension_stage2 += 1
+			
+				if patient_gender == 'male':
+					hypertension_stage2_male +=1
+				else:
+					hypertension_stage2_female +=1
+
+			elif get_health_status == 'Normal':
+				normal += 1
+			
+				if patient_gender == 'male':
+					normal_male +=1
+				else:
+					normal_female +=1
+
+		final_result = {"id":str(uuid.uuid4()),"created_at":datetime.now(),"modified_at":datetime.now(),"created_date":str(datetime.now().date()),"modified_date":str(datetime.now().date()),"uhid":uhid,"unique_measurement_count":completed_measurement_count,"repeat_measurement_count":incompleted_measurement_count,"total_episodes_count":total_measured_episodes_count,"total_patients_count":total_patient,"total_male_count":total_male,"total_female_count":total_female,"upcomimg_unique_measurement_count":incompleted_measurement_count,"prehypertension":prehypertension,"hypertension_stage1":hypertension_stage1,"hypertension_stage2":hypertension_stage2,
+		"prehypertension_male":prehypertension_male,"prehypertension_female":prehypertension_female,"hypertension_stage1_male":hypertension_stage1_male,"hypertension_stage1_female":hypertension_stage1_female,"hypertension_stage2_male":hypertension_stage2_male,"hypertension_stage2_female":hypertension_stage2_female,"normal":normal,"normal_male":normal_male,"normal_female":normal_female,"group_35_45":Group_35_45,"group_46_55":Group_46_55,"group_56_65":Group_56_65,"group_66_75":Group_66_75,"lost_to_followup":lost_to_followup,"group_above_75":Group_above_75,"group_below_35":Group_below_35,"total_uhid_list":total_uhid_list,"completed_uhid_list":completed_uhid_list,"incompleted_uhid_list":incompleted_uhid_list,"lost_uhid_list":lost_uhid_list}
+
+		create_summary = database.create_measurement_summery_data(final_result)
+
+		return "summery report created sucessfully"
+	except Exception as e:
+		print("e1:",e)
+		return "unable to create summary report"
+
 
 #upload ota files
 @service_url.route("/upload/otafiles", methods=['POST'])

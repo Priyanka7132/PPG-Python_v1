@@ -6,15 +6,15 @@ from pymongo.server_api import ServerApi
 from datetime import datetime
 from collections import Counter
 #config for the Mongodb
-client = MongoClient("mongodb://localhost:27017/") #digital ocean dev server
+# client = MongoClient("mongodb://localhost:27017/") #digital ocean dev server
 # client = MongoClient("mongodb://64.227.138.214:27017/") #production digitalocean
 
 #credentials for production aws 
-# user_name = urllib.parse.quote_plus('info')
-# password = urllib.parse.quote_plus('vU7mk2TboN0INBce')
-# uri="mongodb+srv://"+user_name+":"+password+"@cluster0.hheqm.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0&tls=true&tlsAllowInvalidCertificates=true"
-# # Create a new client and connect to the server
-# client = MongoClient(uri, server_api=ServerApi('1'))
+user_name = urllib.parse.quote_plus('info')
+password = urllib.parse.quote_plus('vU7mk2TboN0INBce')
+uri="mongodb+srv://"+user_name+":"+password+"@cluster0.hheqm.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0&tls=true&tlsAllowInvalidCertificates=true"
+# Create a new client and connect to the server
+client = MongoClient(uri, server_api=ServerApi('1'))
  
 # Send a ping to confirm a successful connection
 try:
@@ -710,18 +710,11 @@ def get_registered_patient_list(from_date, to_date):
 	list_data =  collection.distinct("uhid", {"created_at": {"$gte": from_date, "$lte": to_date}})
 	return list_data
 
-def get_measurement_date_list(uhid,from_date, to_date):
+def get_measurement_date_list(uhid):
 	dbname = 'ppg'
 	collection_name = 'ppg_patient_measurement'
 	db = client[dbname]
 	collection = db[collection_name]
-
-	if isinstance(from_date, str):
-		from_date = datetime.strptime(from_date, "%Y-%m-%d")
-		from_date1 = from_date.replace(hour=0, minute=0, second=0)
-	if isinstance(to_date, str):
-		to_date = datetime.strptime(to_date, "%Y-%m-%d")
-		to_date1 = to_date.replace(hour=23, minute=59, second=59)
 
 	list_data =  collection.find({"uhid": uhid})	
 	total_dump = list(list_data)
@@ -1268,3 +1261,73 @@ def get_logs_data(input_data):
 	logs = collection.find()  # Retrieve logs from MongoDB
 
 	return logs
+
+def create_measurement_summery_data(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_measurement_summery'
+	db = client[db_name]
+	collection = db[collection_name]
+
+	result = collection.find({"uhid":input_data['uhid']},{'_id':0})
+	final_result=[]
+	result_len = list(result)
+
+	if result_len != 0:
+		#update
+		search_query = {"uhid":input_data["uhid"]}
+		new_values = {
+			"$set": {
+				"modified_at": input_data["modified_at"],
+				"modified_date": input_data["modified_date"],
+				"unique_measurement_count": input_data["unique_measurement_count"],
+				"repeat_measurement_count": input_data["repeat_measurement_count"],
+				"total_episodes_count": input_data["total_episodes_count"],
+				"total_patients_count": input_data["total_patients_count"],
+				"total_male_count": input_data["total_male_count"],
+				"total_female_count": input_data["total_female_count"],
+				"upcomimg_unique_measurement_count": input_data["upcomimg_unique_measurement_count"],
+				"prehypertension": input_data["prehypertension"],
+				"hypertension_stage1": input_data["hypertension_stage1"],
+				"hypertension_stage2": input_data["hypertension_stage2"],
+				"prehypertension_male": input_data["prehypertension_male"],
+				"prehypertension_female": input_data["prehypertension_female"],
+				"hypertension_stage1_male": input_data["hypertension_stage1_male"],
+				"hypertension_stage1_female": input_data["hypertension_stage1_female"],
+				"hypertension_stage2_male": input_data["hypertension_stage2_male"],
+				"hypertension_stage2_female": input_data["hypertension_stage2_female"],
+				"normal": input_data["normal"],
+				"normal_male": input_data["normal_male"],
+				"normal_female": input_data["normal_female"],
+				"group_35_45": input_data["group_35_45"],
+				"group_46_55": input_data["group_46_55"],
+				"group_56_65": input_data["group_56_65"],
+				"group_66_75": input_data["group_66_75"],
+				"lost_to_followup": input_data["lost_to_followup"],
+				"group_above_75": input_data["group_above_75"],
+				"group_below_35": input_data["group_below_35"],
+				"total_uhid_list": input_data["total_uhid_list"],
+				"completed_uhid_list": input_data["completed_uhid_list"],
+				"incompleted_uhid_list": input_data["incompleted_uhid_list"],
+				"lost_uhid_list": input_data["lost_uhid_list"]
+				}
+			}
+
+		result = collection.update_one(search_query,new_values)
+
+	else:
+		#create
+		create_record = collection.insert_one(input_data)
+	return 'success'
+
+def get_measurement_summery_data(uhid):
+	db_name = 'ppg'
+	collection_name = 'ppg_measurement_summery'
+	db = client[db_name]
+	collection = db[collection_name]
+
+	result = collection.find({"uhid":uhid},{'_id':0})
+	final_result=[]
+	for i in result:
+		final_result.append(i)
+
+	return final_result
