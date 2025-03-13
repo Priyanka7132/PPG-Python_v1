@@ -1272,7 +1272,7 @@ def create_measurement_summery_data(input_data):
 	final_result=[]
 	result_len = list(result)
 
-	if result_len != 0:
+	if len(result_len) != 0:
 		#update
 		search_query = {"uhid":input_data["uhid"]}
 		new_values = {

@@ -1162,6 +1162,7 @@ def update_patient_vitals():
 def create_patient_measurement():
 	try:
 		input_json = request.get_json(force=True)
+		print("measurement input_json:",input_json)
 		if 'uhid' not in input_json:
 			return jsonify({'success' : 0, 'message' : 'uhid is missing'})
 
@@ -1253,6 +1254,7 @@ def create_patient_measurement():
 
 			try:
 				save_summery = execution_summary_report_calculation(input_json['uhid'])		
+				print("save_summery:",save_summery)
 			except Exception as e:
 				print("ee:",e)
 
@@ -2438,9 +2440,9 @@ def patient_measurement_data(from_date,to_date,uhid):
 		return {}
 
 #execution_summary_report
-@service_url.route("/execution/summary/report", methods=['GET'])
+@service_url.route("/execution/summary/report/old", methods=['GET'])
 # @account
-def execution_summary_report():
+def execution_summary_report_old():
 	try:
 		from_date=request.args.get('from_date',None)
 		to_date=request.args.get('to_date',None)
@@ -2635,7 +2637,7 @@ def execution_summary_report():
 				else:
 					hypertension_stage2_female +=1
 
-			elif get_health_status == 'Normal':
+			elif get_health_status == 'Normal' or get_health_status == 'Select Health Status':
 				normal += 1
 			
 				if patient_gender == 'male':
@@ -2657,10 +2659,38 @@ def execution_summary_report():
 		return jsonify({"success":0,"message":"unable to get report"})
 
 
+#create_patient_ profile based measurement
+@service_url.route("/execution/summary/dumpreport/", methods=['GET'])
+def execution_summary_report_dump():
+	try:
+
+		from_date=request.args.get('from_date',None)
+		to_date=request.args.get('to_date',None)
+
+		get_patient=database.get_registered_patient_list(from_date,to_date)#get list of measured patient uhid for selected date
+		print("get_patient",get_patient)
+
+		count=0
+		for uhid in get_patient:
+			load_data = execution_summary_report_calculation(uhid)
+
+			if load_data == ' unable to create summary report':
+				break
+
+			count += 1
+			print(count,", load_data:",load_data,", uhid:",uhid)
+		
+		return jsonify({"success":1,"message":"profile loaded successfully"})
+
+	except Exception as e:
+		print("e1:",e)
+		return jsonify({"success":0,"message":"unable to load"})
+
+
 #execution_summary_report
-@service_url.route("/execution/summary/report/v1", methods=['GET'])
+@service_url.route("/execution/summary/report", methods=['GET'])
 # @account
-def execution_summary_report_v1():
+def execution_summary_report():
 	try:
 		from_date=request.args.get('from_date',None)
 		to_date=request.args.get('to_date',None)
@@ -2673,6 +2703,7 @@ def execution_summary_report_v1():
 			to_date = str(datetime.now().date())
 
 		get_patient=database.get_registered_patient_list(from_date,to_date)#get list of measured patient uhid for selected date
+		print("get_patient:",get_patient)
 
 
 		total_male=0
@@ -2721,44 +2752,46 @@ def execution_summary_report_v1():
 
 			get_ppg_mesurement = database.get_measurement_summery_data(uhid)
 
-			total_male += get_ppg_mesurement[0]['total_male_count']
-			total_female += get_ppg_mesurement[0]['total_female_count']
-			total_patient += get_ppg_mesurement[0]['total_patients_count']
+			if len(get_ppg_mesurement) != 0:
 
-			total_measured_episodes_count += get_ppg_mesurement[0]['total_episodes_count']
+				total_male += get_ppg_mesurement[0]['total_male_count']
+				total_female += get_ppg_mesurement[0]['total_female_count']
+				total_patient += get_ppg_mesurement[0]['total_patients_count']
 
-			completed_measurement_count += get_ppg_mesurement[0]['unique_measurement_count']
-			incompleted_measurement_count += get_ppg_mesurement[0]['upcomimg_unique_measurement_count']
+				total_measured_episodes_count += get_ppg_mesurement[0]['total_episodes_count']
 
-			prehypertension += get_ppg_mesurement[0]['prehypertension']
-			prehypertension_male += get_ppg_mesurement[0]['prehypertension_male']
-			prehypertension_female += get_ppg_mesurement[0]['prehypertension_female']
-			
-			hypertension_stage1 += get_ppg_mesurement[0]['hypertension_stage1']
-			hypertension_stage1_male += get_ppg_mesurement[0]['hypertension_stage1_male']
-			hypertension_stage1_female += get_ppg_mesurement[0]['hypertension_stage1_female']
-			
-			hypertension_stage2 += get_ppg_mesurement[0]['hypertension_stage2']
-			hypertension_stage2_male += get_ppg_mesurement[0]['hypertension_stage2_male']
-			hypertension_stage2_female += get_ppg_mesurement[0]['hypertension_stage2_female']
+				completed_measurement_count += get_ppg_mesurement[0]['unique_measurement_count']
+				incompleted_measurement_count += get_ppg_mesurement[0]['upcomimg_unique_measurement_count']
 
-			normal += get_ppg_mesurement[0]['normal']
-			normal_male += get_ppg_mesurement[0]['normal_male']
-			normal_female += get_ppg_mesurement[0]['normal_female']
+				prehypertension += get_ppg_mesurement[0]['prehypertension']
+				prehypertension_male += get_ppg_mesurement[0]['prehypertension_male']
+				prehypertension_female += get_ppg_mesurement[0]['prehypertension_female']
+				
+				hypertension_stage1 += get_ppg_mesurement[0]['hypertension_stage1']
+				hypertension_stage1_male += get_ppg_mesurement[0]['hypertension_stage1_male']
+				hypertension_stage1_female += get_ppg_mesurement[0]['hypertension_stage1_female']
+				
+				hypertension_stage2 += get_ppg_mesurement[0]['hypertension_stage2']
+				hypertension_stage2_male += get_ppg_mesurement[0]['hypertension_stage2_male']
+				hypertension_stage2_female += get_ppg_mesurement[0]['hypertension_stage2_female']
 
-			Group_35_45 += get_ppg_mesurement[0]['group_35_45']
-			Group_46_55 += get_ppg_mesurement[0]['group_46_55']
-			Group_56_65 += get_ppg_mesurement[0]['group_56_65']
-			Group_66_75 += get_ppg_mesurement[0]['group_66_75']
-			Group_above_75 += get_ppg_mesurement[0]['group_above_75']
-			Group_below_35 += get_ppg_mesurement[0]['group_below_35']
+				normal += get_ppg_mesurement[0]['normal']
+				normal_male += get_ppg_mesurement[0]['normal_male']
+				normal_female += get_ppg_mesurement[0]['normal_female']
 
-			lost_to_followup += get_ppg_mesurement[0]['lost_to_followup']
+				Group_35_45 += get_ppg_mesurement[0]['group_35_45']
+				Group_46_55 += get_ppg_mesurement[0]['group_46_55']
+				Group_56_65 += get_ppg_mesurement[0]['group_56_65']
+				Group_66_75 += get_ppg_mesurement[0]['group_66_75']
+				Group_above_75 += get_ppg_mesurement[0]['group_above_75']
+				Group_below_35 += get_ppg_mesurement[0]['group_below_35']
 
-			completed_uhid_list.extend(get_ppg_mesurement[0]['completed_uhid_list'])
-			total_uhid_list.extend(get_ppg_mesurement[0]['total_uhid_list'])
-			incompleted_uhid_list.extend(get_ppg_mesurement[0]['incompleted_uhid_list'])
-			lost_uhid_list.extend(get_ppg_mesurement[0]['lost_uhid_list'])
+				lost_to_followup += get_ppg_mesurement[0]['lost_to_followup']
+
+				completed_uhid_list.extend(get_ppg_mesurement[0]['completed_uhid_list'])
+				total_uhid_list.extend(get_ppg_mesurement[0]['total_uhid_list'])
+				incompleted_uhid_list.extend(get_ppg_mesurement[0]['incompleted_uhid_list'])
+				lost_uhid_list.extend(get_ppg_mesurement[0]['lost_uhid_list'])
 
 		final_result = {"unique_measurement_count":completed_measurement_count,"repeat_measurement_count":incompleted_measurement_count,"total_episodes_count":total_measured_episodes_count,"total_patients_count":total_patient,"total_male_count":total_male,"total_female_count":total_female,"upcomimg_unique_measurement_count":incompleted_measurement_count,"prehypertension":prehypertension,"hypertension_stage1":hypertension_stage1,"hypertension_stage2":hypertension_stage2,
 		"prehypertension_male":prehypertension_male,"prehypertension_female":prehypertension_female,"hypertension_stage1_male":hypertension_stage1_male,"hypertension_stage1_female":hypertension_stage1_female,"hypertension_stage2_male":hypertension_stage2_male,"hypertension_stage2_female":hypertension_stage2_female,"normal":normal,"normal_male":normal_male,"normal_female":normal_female,"group_35_45":Group_35_45,"group_46_55":Group_46_55,"group_56_65":Group_56_65,"group_66_75":Group_66_75,"lost_to_followup":lost_to_followup,"group_above_75":Group_above_75,"group_below_35":Group_below_35,"total_uhid_list":total_uhid_list,"completed_uhid_list":completed_uhid_list,"incompleted_uhid_list":incompleted_uhid_list,"lost_uhid_list":lost_uhid_list}
