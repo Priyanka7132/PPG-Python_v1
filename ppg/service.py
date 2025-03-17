@@ -22,7 +22,7 @@ from bson import ObjectId
 from ast import literal_eval
 # from packaging import version
 from dateutil.relativedelta import relativedelta
-
+from packaging import version
 
 service_url = Blueprint('service_url', __name__)
 PPG_COMPUTE_SERVER = 'http://13.233.206.156:5000/service' #aws compute prod server
@@ -1761,6 +1761,128 @@ def estimate_patient_bp():
 		return jsonify({"success":0,"message":"unable to estimate"})
 
 
+#create_patient_ bp using onnx models
+@service_url.route("/estimate/patient/bp/v1", methods=['POST'])
+@account
+def estimate_patient_bp_v1():
+	try:
+		if request.method == 'POST':
+
+			app_version= request.form.get("app_version",'1.0.2.64')
+			app_version = version.parse(app_version)
+			print("app_version:",app_version)
+			version_to_check = version.parse('1.0.2.64')
+			print("version_to_check:",version_to_check)
+
+			if app_version <= version_to_check: #old version
+				print("old version")#,save_path)
+
+				print("request.files:",request.files,type(request.files))
+
+				if 'file' not in request.files:
+					return jsonify({"success":0,"message":"no file part"})
+				
+				print("request.files['file']:",request.files['file'],type(request.files['file']))
+
+				file = request.files['file']
+				if file.filename == '':
+					return jsonify({"success":1,"message":"no selected file"})
+				
+				if file:
+					# save_path = 'F:/Office Work/Helyxon/Environment/PPG/' + file.filename
+					save_path = '/home/PPG-Python/ppg_files/bp_estimation_files/' + file.filename
+					file.save(save_path)
+
+				testid, extension = os.path.splitext(file.filename)
+			else:
+				file= request.form.get("file")
+				print("file:",file,type(file))
+				# save_path = '/home/PPG-Python/ppg_files/bp_estimation_files/' + file
+				save_path = '/var/www/html/ppg/exec/post_denoise/' + file
+				print("new version")
+				testid =  file.replace(".csv_DenoiseData.csv", "")
+				pass
+
+			print("save_path",save_path)
+			print("testid:",testid)
+
+			app_version= request.form.get("app_version",'1.0.2.64')
+			app_version = version.parse(app_version)
+			version_to_check = version.parse('1.0.2.64')
+
+			get_clib = database.get_ppg_cllib_data()
+
+			print("get_clib:",get_clib)
+
+			modelselect= str(get_clib[0]['modelType'])
+
+			# Read Reference SBP and DBP, Gender, HR
+			try:
+				referenceSBP = int(request.form.get("referenceSBP"))
+			except:
+				referenceSBP = 9998
+			try:
+				referenceDBP = int(request.form.get("referenceDBP"))
+			except:
+				referenceDBP = 9998
+			try:
+				heartRate = int(request.form.get("heartRate"))
+				if heartRate == 0:
+					heartRate = 9998
+			except:
+				heartRate = 9998
+			try:
+				gender = request.form.get("gender")
+			except:
+				gender = 'N'
+
+			try:
+				sqiInfo = int(request.form.get("sqiInfo"))
+			except:
+				sqiInfo = 0
+
+			bpLogicInfo = int(get_clib[0]['bpLogicInfo']) # 0-Perform old BP Correction
+															# 1-Perform new BP Correction and also support old BP correction
+ 
+			directionInfo = int(request.form.get("direction",0)) # 1-Resting Side BP
+															# 2-Induced Low BP
+															# 3-Induced High BP
+															# 0-Direction not available.
+			durationInfo = int(request.form.get("dataduration",0))# 10 or Multiple of 10s
+
+			DataAlignmentFlag = int(get_clib[0]['DataAlignmentFlag'])
+
+			SystolicPeaks = request.form.get("SystolicPeaks",0)
+
+			SystolicPeaks = eval(SystolicPeaks)
+
+			SystolicPeaks = [ int(x) for x in SystolicPeaks]
+
+			try:
+
+				samplingf= int(get_clib[0]['samplingf']) #int(request.form.get("samplingf"))
+			except Exception as e:
+				print("samplingf err:",samplingf)
+				samplingf = 100
+
+			print("payload of onnx:",testid, save_path, samplingf, modelselect, referenceSBP, referenceDBP, heartRate, gender, sqiInfo, bpLogicInfo, directionInfo, durationInfo, DataAlignmentFlag, SystolicPeaks)
+ 
+			result = onnx_model.estimateBP(testid, save_path, samplingf, modelselect, referenceSBP, referenceDBP, heartRate, gender, sqiInfo, bpLogicInfo, directionInfo, durationInfo, SystolicPeaks, DataAlignmentFlag)
+			result = json.loads(result)
+
+			print("result:",result)
+
+			# if app_version <= version_to_check: #old version
+			# 	return jsonify({"success":1,"message":result})
+			# else:
+			# 	pass
+			
+			return jsonify({"success":1,"message":result})
+
+	except Exception as e:
+		print("ee:",e)
+		return jsonify({"success":0,"message":"unable to estimate"})
+
 #create_patient_ calibration protocol
 @service_url.route("/create/calibration/protocol", methods=['POST'])
 @account
@@ -3163,29 +3285,51 @@ def estimate_patient_clib_bp():
 				print("save_path:",save_path)
 				file.save(save_path)
 
+			get_clib = database.get_ppg_cllib_data()
+
+			print("get_clib:",get_clib)
+
+			sampling_frequency= str(get_clib[0]['samplingf'])
+
 			record_name= request.form.get("record_name",None)
-			sampling_frequency= request.form.get("sampling_frequency",None)
-			analysis_flag= request.form.get("analysis_flag",None)
-			data_duration= request.form.get("data_duration",None)
-			de_noise_flag= int(request.form.get("de_noise_flag",0))
+			# sampling_frequency= request.form.get("sampling_frequency",100)
+			analysis_flag= request.form.get("analysis_flag",2)
+			data_duration= request.form.get("data_duration",10)
 			stitch_flag= int(request.form.get("stitch_flag",0))
-			# app_version= request.form.get("app_version",'1.0.2.64')
-			# app_version = version.parse(app_version)
-			# version_to_check = version.parse('1.0.2.64')
+			app_version= request.form.get("app_version",'1.0.2.64')
+			app_version = version.parse(app_version)
+			version_to_check = version.parse('1.0.2.64')
+
+			print("record_name:",record_name)
+			print("sampling_frequency:",sampling_frequency)
+			print("analysis_flag:",analysis_flag)
+			print("data_duration:",data_duration)
+			
+			print("stitch_flag:",stitch_flag)
+			print("app_version:",app_version)
+			print("version_to_check:",version_to_check)
 
 			# Set the LD_LIBRARY_PATH environment variable
 			set_library = os.environ['LD_LIBRARY_PATH'] = '/home/PPG-Python/ppg/C-Library/exec/'
 
-			# if app_version <= version_to_check: #old version
+			print("set_library:",set_library)
+			
+			if app_version <= version_to_check: #old version
+				print("old version")
 
-			# 	command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.2S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag)]
+				de_noise_flag= int(request.form.get("de_noise_flag",0))
+				print("de_noise_flag:",de_noise_flag)
+				command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.2S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag)]
 
-			# else: #new version for new clib
+			else: #new version for new clib
+				print("new version")
 
-			# 	normalization_technique= int(request.form.get("normalization_technique",1))
-			# 	command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.3S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag), str(normalization_technique)]
+				de_noise_flag= int(request.form.get("de_noise_flag",1))
+				print("de_noise_flag:",de_noise_flag)
+				normalization_technique= int(request.form.get("normalization_technique",1))
+				command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.3S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag), str(normalization_technique)]
 
-			command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.2S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag)]
+			# command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.3S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag),str(normalization_technique)]
 
 			print("command:",command)
 
@@ -3194,12 +3338,18 @@ def estimate_patient_clib_bp():
 			denoise_json_file = '/var/www/html/ppg/exec/post_denoise/'+record_name+'_RecSession.json'
 			denoise_json= '/ppg/exec/post_denoise/'+record_name+'_RecSession.json'
 			denoise_csv= '/ppg/exec/post_denoise/'+record_name+'_DenoiseData.csv'
+
+
+			print("denoise_json_file:",denoise_json_file)
+			print("denoise_json:",denoise_json)
+			print("denoise_csv:",denoise_csv)
 			
 			with open(denoise_json_file, 'r') as denoise_file:
 				data = json.load(denoise_file)
 				
 			denoise_data = {"csv_file":denoise_csv,"json_file":denoise_json,"json_data":data}
 
+			print("denoise_data:",denoise_data)
 			return jsonify({"success":1,"message":denoise_data})
 
 	except Exception as e:

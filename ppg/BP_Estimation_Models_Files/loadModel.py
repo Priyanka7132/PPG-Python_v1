@@ -1,16 +1,18 @@
-##%% Copyright (c) iMedrix  - All Rights Reserved
-##%
-##% Program Name: loadModel
-##% Product Version Details: 1.0
-##% Description: Loads onnx model into the runtime and performs BP Estimation.
-##%
-##% NOTICE: All information contained herein is, and remains the property of iMedrix
-##%         The intellectual and technical concepts contained herein are proprietary to iMedrix
-##%         are protected by copyright law. Dissemination of this information or reproduction of this material
-##%         is strictly forbidden unless prior written permission is obtained from iMedrix Systems.
-##%
-##% Author: Pramod - DSP Team
-##% Latest Update:
+# -*- coding: utf-8 -*-
+# Copyright (c) iMedrix  - All Rights Reserved
+#
+# Program Name: loadModel
+# Function Version Details: 1.1
+# Product Version Details: 1.2.3
+# Description: Loads onnx model into the runtime and performs BP Estimation.
+#
+# NOTICE: All information contained herein is, and remains the property of iMedrix
+#         The intellectual and technical concepts contained herein are proprietary to iMedrix
+#         are protected by copyright law. Dissemination of this information or reproduction of this material
+#         is strictly forbidden unless prior written permission is obtained from iMedrix Systems.
+#
+# Author: Pramod - DSP Team
+# Latest Update: 16-12-2024: Updated Product Version Details to 1.2.2.1
 
 import onnxruntime as rt
 import onnx
