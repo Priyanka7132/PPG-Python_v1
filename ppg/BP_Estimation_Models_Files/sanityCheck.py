@@ -1,18 +1,19 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) iMedrix  - All Rights Reserved
 # Program Name: sanityCheck.py
-# Function Version Details: V1.0
-# Product Version Details: V1.2.2.1
+# Function Version Details: V1.1
+# Product Version Details: V1.2.3
 # NOTICE: All information contained herein is, and remains the property of iMedrix
 #         The intellectual and technical concepts contained herein are proprietary to iMedrix
 #         are protected by copyright law. Dissemination of this information or reproduction of this materia
-# Create Date: 16-12-2024
+# Latest Update: 11-03-2025: 1. Added dataAlign as new input
 
 from ppg.BP_Estimation_Models_Files import config as cf
 
 
 def inputValidation(testId, fileName, inputFS, modelType, refSBP, refDBP, pulseRate,
-                    gender, sqiInfo, bpLogicInfo, directionInfo, dataDuration):
+                    gender, sqiInfo, bpLogicInfo, directionInfo, dataDuration, peakLoc,
+                    dataAlign):
 
     """
     :param testId: -> str -> Record ID ("Rec_001")
@@ -27,6 +28,8 @@ def inputValidation(testId, fileName, inputFS, modelType, refSBP, refDBP, pulseR
     :param bpLogicInfo: -> int -> BP Correction Logic Information (0/1)
     :param directionInfo: -> int -> Direction Information (1/2/3)
     :param dataDuration: -> int -> Duration of the PPG Data (10/20/30...)
+    :param peakLoc: -> list / int -> Input Peak Locations List
+    :param dataAlign: -> int -> Flag to perform data alignment (0/1)
     """
 
     f = False
@@ -35,7 +38,8 @@ def inputValidation(testId, fileName, inputFS, modelType, refSBP, refDBP, pulseR
           or not (isinstance(modelType, str)) or not (isinstance(refSBP, int)) or not (isinstance(refDBP, int)) or
           not (isinstance(pulseRate, int) or isinstance(pulseRate, float)) or not (isinstance(gender, str)) or
           not (isinstance(sqiInfo, int)) or not (isinstance(bpLogicInfo, int)) or
-          not (isinstance(directionInfo, int)) or not (isinstance(dataDuration, int)))
+          not (isinstance(directionInfo, int)) or not (isinstance(dataDuration, int)) or
+          not (isinstance(peakLoc, list) or not isinstance(peakLoc, int)) or not (isinstance(dataAlign, int)))
     if f1:
         errorCode = 'EC041'
         errorMsg = 'Wrong format for one/multiple inputs'

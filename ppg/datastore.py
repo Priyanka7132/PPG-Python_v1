@@ -1331,3 +1331,23 @@ def get_measurement_summery_data(uhid):
 		final_result.append(i)
 
 	return final_result
+
+
+def create_ppg_cllib_data(input_data):
+	db_name = 'ppg'
+	collection_name = 'ppg_clib_data'
+	db = client[db_name]
+	collection = db[collection_name]
+	create_record = collection.insert_one(input_data)
+	return 'success'
+
+def get_ppg_cllib_data():
+	db_name = 'ppg'
+	collection_name = 'ppg_clib_data'
+	db = client[db_name]
+	collection = db[collection_name]
+	result = collection.find()
+	final_result=[]
+	for i in result:
+		final_result.append(i)
+	return final_result

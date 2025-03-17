@@ -17,7 +17,7 @@
 ## Authors: Pramod K
 ##          Niranjan R
 ##         
-## Last Update: 16-12-2024: Added dataDuration as new form request.
+## Last Update: 11-03-2025: Added peakLocs and dataAlign as new form request.
 ###############################################################################################################
  -->
 
@@ -78,37 +78,44 @@
           <input id="fileupload" type="file" name="fileupload" accept=".csv"/>
           
           <label for="sampFreq">Sampling Frequency:</label>
-          <input type="text" id="sampFreq" name="samplingF" placeholder="500" >
+          <input type="text" id="sampFreq" name="samplingF" placeholder="100" >
           
           <br/>
           <label for="refSBP">Reference SBP:</label>
-          <input type="text" id="refSBP" name="referenceSBP" placeholder="120" >
+          <input type="text" id="refSBP" name="referenceSBP" placeholder="120" size="10">
           
           <label for="refDBP">Reference DBP:</label>
-          <input type="text" id="refDBP" name="referenceDBP" placeholder="80" >
+          <input type="text" id="refDBP" name="referenceDBP" placeholder="80" size="10" >
           
-          <br/>
           <label for="pr">Pulse Rate:</label>
-          <input type="text" id="pr" name="pulseRate" placeholder="60" >
+          <input type="text" id="pr" name="pulseRate" placeholder="60" size="8">
 
-          <label for="sqi">SQI Info:</label>
-          <input type="text" id="sqi" name="sqiInfo" placeholder="1" >
+          <br/>
           
           <label for="sex">Gender:</label>
-          <input type="text" id="sex" name="gender" placeholder="M" >
-
-          <br/>
-          <label for="bpLogic">BP Correction Logic:</label>
-          <input type="text" id="bpLogic" name="bp_Logic" placeholder="1" >
-
-          <label for="dir">Direction:</label>
-          <input type="text" id="dir" name="direct" placeholder="1" >
+          <input type="text" id="sex" name="gender" placeholder="M/F" size="5" >
 
           <label for="timeD">Duration:</label>
-          <input type="text" id="timeD" name="duration" placeholder="20" >
+          <input type="text" id="timeD" name="duration" placeholder="20" size="4" >
+
+          <label for="sqi">SQI Info:</label>
+          <input type="text" id="sqi" name="sqiInfo" placeholder="1" size="3" >
+          
+          <br/>
+          <label for="bpLogic">BP Correction Logic:</label>
+          <input type="text" id="bpLogic" name="bp_Logic" placeholder="1" size="3" >
+
+          <label for="dir">Direction:</label>
+          <input type="text" id="dir" name="direct" placeholder="1" size="3" >
+
+          <label for="peak_locs">Peak Locations:</label>
+          <input type="text" id="peak_locs" name="peaks" placeholder="50,100,150,.." size="17">
+
+          <label for="dataAlign">Data Alignment:</label>
+          <input type="text" id="dataAlign" name="data_align" placeholder="1" size="3" >
 
           <br/>
-          
+
           <label for="modelSelect">Select A Model:</label>
           <select name="modelSelect" id="modelSelect">
             <option value="B">Base Model</option>
@@ -162,12 +169,16 @@
         </table>
         <br/>
       </div>
-      <p style="position: relative; bottom:0px; float: center;width:100%; text-align: center">Version: 0.1 &nbsp Copyright (c) iMedrix - All Rights Reserved</p>                                                                                                         
+      <p style="position: relative; bottom:0px; float: center;width:100%; text-align: center">Version: 1.2.3 &nbsp Copyright (c) iMedrix - All Rights Reserved</p>                                                                                                         
 
   <!-- Ajax JavaScript for File Upload and calling the API -->
   <script>
 
     async function process() {
+
+    const input = document.getElementById('peak_locs').value;
+    peakLocs = input.split(',');
+
     let formData = new FormData(); 
     formData.append("ppgData", fileupload.files[0])
     formData.append("samplingF",sampFreq.value)
@@ -180,6 +191,8 @@
     formData.append("bp_Logic",bpLogic.value);
     formData.append("direct",dir.value);
     formData.append("duration",timeD.value)
+    formData.append('peakLocs', JSON.stringify(peakLocs));
+    formData.append("data_align",dataAlign.value);
 
     console.log(document.getElementById("fileupload").value);
     await fetch('http://127.0.0.1:5000/', {
