@@ -6,15 +6,15 @@ from pymongo.server_api import ServerApi
 from datetime import datetime
 from collections import Counter
 #config for the Mongodb
-# client = MongoClient("mongodb://localhost:27017/") #digital ocean dev server
+client = MongoClient("mongodb://ec2-13-232-155-232.ap-south-1.compute.amazonaws.com:27017/") #digital ocean dev server
 # client = MongoClient("mongodb://64.227.138.214:27017/") #production digitalocean
 
 #credentials for production aws 
-user_name = urllib.parse.quote_plus('info')
-password = urllib.parse.quote_plus('vU7mk2TboN0INBce')
-uri="mongodb+srv://"+user_name+":"+password+"@cluster0.hheqm.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0&tls=true&tlsAllowInvalidCertificates=true"
-# Create a new client and connect to the server
-client = MongoClient(uri, server_api=ServerApi('1'))
+# user_name = urllib.parse.quote_plus('info')
+# password = urllib.parse.quote_plus('vU7mk2TboN0INBce')
+# uri="mongodb+srv://"+user_name+":"+password+"@cluster0.hheqm.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0&tls=true&tlsAllowInvalidCertificates=true"
+# # Create a new client and connect to the server
+# client = MongoClient(uri, server_api=ServerApi('1'))
  
 # Send a ping to confirm a successful connection
 try:

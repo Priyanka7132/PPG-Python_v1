@@ -25,7 +25,7 @@ from dateutil.relativedelta import relativedelta
 from packaging import version
 
 service_url = Blueprint('service_url', __name__)
-PPG_COMPUTE_SERVER = 'http://13.233.206.156:5000/service' #aws compute prod server
+PPG_COMPUTE_SERVER = 'http://13.232.155.232:5000/service' #aws compute prod server
 # PPG_COMPUTE_SERVER = 'http://localhost:5002/service' #digital ocean dev server
 
 @service_url.route("/")
@@ -3310,7 +3310,7 @@ def estimate_patient_clib_bp():
 			print("version_to_check:",version_to_check)
 
 			# Set the LD_LIBRARY_PATH environment variable
-			set_library = os.environ['LD_LIBRARY_PATH'] = '/home/PPG-Python/ppg/C-Library/exec/'
+			set_library = os.environ['LD_LIBRARY_PATH'] = '/home/PPG-Compute/PPG-Python/ppg/C-Library/exec/'
 
 			print("set_library:",set_library)
 			
@@ -3327,7 +3327,7 @@ def estimate_patient_clib_bp():
 				de_noise_flag= int(request.form.get("de_noise_flag",1))
 				print("de_noise_flag:",de_noise_flag)
 				normalization_technique= int(request.form.get("normalization_technique",1))
-				command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.3S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag), str(normalization_technique)]
+				command = ['/home/PPG-Compute/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.3S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag), str(normalization_technique)]
 
 			# command = ['/home/PPG-Python/ppg/C-Library/exec/libPPG_V1.2.3S', '/var/www/html/ppg/exec/pre_denoise/'+str(file.filename), '/var/www/html/ppg/exec/post_denoise/', str(record_name), str(sampling_frequency), str(analysis_flag), str(data_duration), str(de_noise_flag), str(stitch_flag),str(normalization_technique)]
 
